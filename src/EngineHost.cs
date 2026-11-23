@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+
+namespace SmartStash
+{
+    internal sealed class NativeSource
+    {
+        internal GameItem Item;
+        internal GameInventory Grid;
+    }
+    internal sealed class RouteReport
+    {
+        internal bool Preview, Complete, Approximate;
+        internal int Moved;
+        internal string Summary = "正在计算…";
+        internal List<RouteItem> Items = new List<RouteItem>();
+        internal List<Receipt> Receipts = new List<Receipt>();
+        internal EmporiumEntry Scene;
+        internal PlayerStore Save;
+        internal bool InStore;
+        internal int Revision;
+        internal StockOptions Options;
+    }
+    internal static class Runner
+    {
+        private static IEnumerator<Receipt> work;
+        internal static RouteReport Report;
+        internal static string LastSummary = "尚未执行智能归仓。";
+        internal static bool Busy { get { return work != null; } }
+        internal static void Cancel()
+        {
+            if (work != null) work.Dispose(); work = null;
+            if (Report != null && !Report.Complete) Report.Summary = "任务已取消；请重新预览。";
+        }
+        internal static void Clear() { Cancel(); Report = null; }
+        internal static void Start() { Begin(false); }
+        internal static void Preview() { Begin(true); }
+        private static void Begin(bool preview)
+        {
+            if (Busy || EmporiumEntry.Instance == null || PlayerStore.Instance == null || (!preview && Editor.IsOpen)) return;
+            if (!preview && Core.LegacyRunning)
+            { Editor.Notice("请停用原版一键归仓及两个伴随补丁，再使用智能归仓。"); return; }
+            if (!preview) Storage.Migrate(); Settings.LoadStock();
+            Report = new RouteReport { Preview = preview, Scene = EmporiumEntry.Instance, Save = PlayerStore.Instance, InStore = Storage.InStore, Revision = Storage.Revision, Options = Settings.StockSnapshot() };
+            work = Gather(Report).GetEnumerator();
+        }
+        internal static void Tick()
+        {
+            if (!Busy) return;
+            if (Report.Scene != EmporiumEntry.Instance || Report.Save != PlayerStore.Instance || Report.InStore != Storage.InStore || TransitUI.IsOpen)
+            { Clear(); return; }
+            var timer = Stopwatch.StartNew(); int steps = 0;
+            do
+            {
+                if (!work.MoveNext())
+                {
+                    work.Dispose(); work = null; Report.Complete = true;
+                    int left = Report.Items.Sum(i => i.Remaining);
+                    Report.Summary = (Report.Preview ? "预计归仓 " : "实际归仓 ") + Report.Moved + " 件；留在来源 " + left + " 件。" +
+                        (Report.Approximate ? " 部分特殊位置无法精确模拟，已在路径标注。" : "");
+                    LastSummary = Report.Summary; if (!Report.Preview) Core.Log(LastSummary);
+                    Editor.ReportChanged(); return;
+                }
+                Receipt receipt = work.Current;
+                if (receipt != null) { Report.Receipts.Add(receipt); Report.Moved += receipt.Moved; }
+                steps++;
+            } while (steps < 24 && timer.Elapsed.TotalMilliseconds < 3);
+        }
+        private static IEnumerable<Receipt> Gather(RouteReport report)
+        {
+            var grids = Storage.Collect().Where(g => Storage.Key(g) != null).OrderBy(Storage.Key, StringComparer.Ordinal).ToList();
+            var rules = new Dictionary<GameInventory, Rule>();
+            foreach (var grid in grids) { rules[grid] = Storage.Read(grid); yield return null; }
+            List<string> order = Storage.Order();
+            // Keep a stable position for newly discovered configured targets.
+            foreach (var grid in grids.Where(g => rules[g].Input)) if (!order.Contains(Storage.Key(grid))) order.Add(Storage.Key(grid));
+            if (!report.Preview) Storage.SaveOrder(order);
+            var targets = grids.Where(g => rules[g].Input).Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]),
+                Rule = Rule.Parse(rules[g].Serialize()), Fallback = Storage.Fallback == Storage.Key(g),
+                Vending = Vending.Machine(g) != null, Native = g }).OrderBy(t => order.IndexOf(t.Key)).ToList();
+            var sources = grids.Where(g => rules[g].Output && !rules[g].Input).ToList();
+            var parents = new HashSet<GameItem>();
+            foreach (var grid in grids.Where(g => rules[g].Input || rules[g].Output))
+            {
+                GameItem p = grid.GetParentItem(); int depth = 0;
+                while (p != null && depth++ < 64) { parents.Add(p); p = p.parentInventory == null ? null : p.parentInventory.GetParentItem(); }
+            }
+            List<string> protectedIds = Storage.ProtectedIds();
+            var seen = new HashSet<GameItem>();
+            foreach (var source in sources)
+                foreach (var item in source.childItems.ToArray().Where(i => i != null).OrderBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minY)
+                    .ThenBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minX).ThenBy(i => i.uniqueId))
+                {
+                    if (item.parentInventory != source || item.unitCount <= 0 || !seen.Add(item)) continue;
+                    var types = new List<string>(item.GetGameItemType());
+                    if (item.state != null && item.state.dict != null) types.AddRange(item.state.dict.Keys.Where(k => !types.Contains(k)));
+                    string name = item.GetDisplayName(false) ?? item.identifier;
+                    string hold = !Storage.Accessible(source, false) ? "来源上锁或无法访问" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "非己方物品，不搬运" :
+                        ItemPinHelper.IsPinned(item) ? "物品已固定" : protectedIds.Contains(item.identifier) ? "全局保护清单" : parents.Contains(item) ? "保留参与整理的容器本体" : null;
+                    int price = VendingMachineHelper.GetVendingPrice(item);
+                    report.Items.Add(new RouteItem { Token = Storage.Key(source) + ":" + item.uniqueId, SourceKey = Storage.Key(source),
+                        Facts = new FilterFacts { Id = item.identifier, Name = name, Types = types, Text = name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray()) },
+                        HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount, Price = price, Multiplier = Vending.Multiplier(item, price),
+                        Sellable = price > 0 && !HopperHelper.IsHopper(item), Native = new NativeSource { Item = item, Grid = source } });
+                    yield return null;
+                }
+            StockOptions options = report.Options;
+            IRouteSpace space = report.Preview ? (IRouteSpace)new PreviewSpace(report) : new LiveSpace();
+            foreach (Receipt receipt in Routing.Run(report.Items, targets, space, options)) yield return receipt;
+        }
+    }
+    internal sealed class LiveSpace : IRouteSpace
+    {
+        public Placement Put(RouteItem item, RouteTarget target, int requested)
+        {
+            var source = (NativeSource)item.Native; var grid = (GameInventory)target.Native;
+            if (source.Item.parentInventory != source.Grid || !GeneralHelper.IsItemEffectivelyOwned(source.Item) || ItemPinHelper.IsPinned(source.Item) ||
+                !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "来源物品状态已变化" };
+            if (!Storage.Accessible(grid, true)) return new Placement { Reason = "位置上锁或无法访问" };
+            if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "不能把容器放进自身" };
+            requested = Math.Min(requested, source.Item.unitCount);
+            if (requested <= 0) return new Placement { Reason = "来源数量已变化" };
+            int left = GraphUtils.TryAcceptAll(grid, source.Item, requested);
+            return new Placement { Amount = Math.Max(0, requested - left), Reason = "空间不足、形状放不下或原生条件拒收" };
+        }
+        public int Existing(RouteTarget target, string id)
+        { var grid = (GameInventory)target.Native; return grid.childItems.Where(i => i != null && i.parentInventory == grid && i.identifier == id).Sum(i => i.unitCount); }
+    }
+}

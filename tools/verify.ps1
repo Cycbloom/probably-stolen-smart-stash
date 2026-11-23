@@ -2,9 +2,10 @@ param([string]$Binary, [string]$Managed)
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $framework = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2'
-$compiler = Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+$compiler = & (Join-Path $PSScriptRoot 'compiler.ps1')
 $test = Join-Path $project 'obj/SmartStash.Tests.exe'
-& $compiler /noconfig /nologo /t:exe /platform:x64 /codepage:65001 /nostdlib+ "/out:$test" "/r:$Binary" "/r:$Managed/Assembly-CSharp.dll" "/r:$Managed/0Harmony.dll" "/r:$Managed/UnityEngine.CoreModule.dll" "/r:$framework/mscorlib.dll" "/r:$framework/System.dll" "/r:$framework/System.Core.dll" "/r:$framework/Facades/netstandard.dll" (Join-Path $project 'tests/RulesTests.cs')
+$testSources = @(Get-ChildItem -LiteralPath (Join-Path $project 'tests') -Filter '*.cs' -File | ForEach-Object FullName)
+& $compiler /noconfig /nologo /t:exe /platform:x64 /codepage:65001 /nostdlib+ "/out:$test" "/r:$Binary" "/r:$Managed/Assembly-CSharp.dll" "/r:$Managed/0Harmony.dll" "/r:$Managed/UnityEngine.CoreModule.dll" "/r:$framework/mscorlib.dll" "/r:$framework/System.dll" "/r:$framework/System.Core.dll" "/r:$framework/Facades/netstandard.dll" @testSources
 if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
 python (Join-Path $PSScriptRoot 'run-mono-tests.py') $test
 if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed.' }

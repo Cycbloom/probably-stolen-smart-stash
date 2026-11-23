@@ -9,13 +9,17 @@ namespace SmartStash
     {
         internal bool Input, Output, AllText, Or, ExcludeAllText;
         internal int Priority;
+        internal string DisplayName = "";
+        internal FilterNode Receive, Reject;
         internal List<string> Types = new List<string>(), Keywords = new List<string>();
         internal List<string> ExcludedTypes = new List<string>(), ExcludedKeywords = new List<string>();
 
-        internal bool Matches(IEnumerable<string> types, string name, string text)
+        internal FilterNode Positive { get { return Receive ?? FilterNode.Legacy(Types, Keywords, AllText, Or, true); } }
+        internal FilterNode Negative { get { return Reject ?? FilterNode.Legacy(ExcludedTypes, ExcludedKeywords, ExcludeAllText, Or, false); } }
+        internal bool Matches(IEnumerable<string> types, string name, string text, string id = "")
         {
-            if (Condition(ExcludedTypes, ExcludedKeywords, types, ExcludeAllText ? text : name, Or, false)) return false;
-            return Condition(Types, Keywords, types, AllText ? text : name, Or, true);
+            var facts = new FilterFacts { Id = id ?? "", Name = name ?? "", Text = text ?? "", Types = types == null ? new List<string>() : types.ToList() };
+            return !Negative.Matches(facts) && Positive.Matches(facts);
         }
 
         internal static bool Condition(List<string> wanted, List<string> words, IEnumerable<string> have, string text, bool or, bool empty)
@@ -31,9 +35,9 @@ namespace SmartStash
 
         internal string Serialize()
         {
-            return string.Join("~", new[] { "v2", (Input ? "in" : "") + (Output ? ",out" : ""), AllText ? "1" : "0",
-                Or ? "1" : "0", Priority.ToString(System.Globalization.CultureInfo.InvariantCulture), Encode(Types), Encode(Keywords),
-                ExcludeAllText ? "1" : "0", Encode(ExcludedTypes), Encode(ExcludedKeywords) });
+            return string.Join("~", new[] { "v3", (Input ? "in" : "") + (Output ? ",out" : ""),
+                Priority.ToString(System.Globalization.CultureInfo.InvariantCulture), Codec.Encode(DisplayName),
+                Codec.Encode(Positive.Serialize()), Codec.Encode(Negative.Serialize()) });
         }
 
         internal static Rule Parse(string raw)
@@ -42,6 +46,17 @@ namespace SmartStash
             string[] p = raw.Split('~');
             if (p.Length < 5) return null;
             Rule r = new Rule();
+            if (p[0] == "v3")
+            {
+                if (p.Length != 6) return null;
+                try
+                {
+                    r.Input = p[1].Split(',').Contains("in"); r.Output = p[1].Split(',').Contains("out");
+                    int.TryParse(p[2], out r.Priority); r.DisplayName = Codec.Decode(p[3]);
+                    r.Receive = FilterNode.Parse(Codec.Decode(p[4])); r.Reject = FilterNode.Parse(Codec.Decode(p[5])); return r;
+                }
+                catch (FormatException) { return null; }
+            }
             bool modern = p[0] == "v2";
             if (modern && p.Length != 10) return null;
             string[] flags = p[modern ? 1 : 0].Split(',');

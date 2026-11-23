@@ -25,6 +25,15 @@ mono.mono_jit_init_version.restype = ctypes.c_void_p
 domain = mono.mono_jit_init_version(b'SmartStash.OfflineTests', b'v4.0.30319')
 if not domain:
     raise RuntimeError('Failed to initialize the bundled Mono runtime')
+# HopperHelper initializes decorative color swatches during a placement query.
+# Supply only that cosmetic engine call; all inventory/shape logic remains native.
+@ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+def test_color_parser(_text, color):
+    ctypes.memset(color, 0, 4)
+    return 0
+
+mono.mono_add_internal_call.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
+mono.mono_add_internal_call(b'UnityEngine.ColorUtility::DoTryParseHtmlColor', ctypes.cast(test_color_parser, ctypes.c_void_p))
 binary = pathlib.Path(sys.argv[1]).resolve()
 mono.mono_domain_assembly_open.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 mono.mono_domain_assembly_open.restype = ctypes.c_void_p

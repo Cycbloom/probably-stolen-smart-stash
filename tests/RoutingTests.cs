@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SmartStash;
+
+internal static class RoutingTests
+{
+    private static int checks;
+    private static void Check(bool value, string message) { checks++; if (!value) throw new Exception(message); }
+    private static FilterNode Leaf(string kind, string value, bool not = false) { return new FilterNode { Kind = kind, Value = value, Not = not }; }
+    private static FilterNode Group(string kind, params FilterNode[] children) { return new FilterNode { Kind = kind, Children = children.ToList() }; }
+    private static RouteItem Item(string id, int units, params string[] types)
+    {
+        return new RouteItem { Token = id, SourceKey = "source", Facts = new FilterFacts { Id = id, Name = id, Text = id, Types = types.ToList() },
+            Units = units, Remaining = units, Sellable = true, Price = 10, Multiplier = 1 };
+    }
+    private static RouteTarget Target(string key, FilterNode condition = null)
+    {
+        return new RouteTarget { Key = key, Name = key, Rule = new Rule { Input = true, Receive = condition ?? Group("all"), Reject = Group("any") } };
+    }
+    private sealed class Space : IRouteSpace
+    {
+        internal Dictionary<string, int> Free = new Dictionary<string, int>();
+        internal Dictionary<string, int> Stock = new Dictionary<string, int>();
+        public Placement Put(RouteItem item, RouteTarget target, int requested)
+        {
+            int n; Free.TryGetValue(target.Key, out n); n = Math.Min(n, requested); Free[target.Key] -= n;
+            string key = target.Key + ":" + item.Facts.Id; int existing; Stock.TryGetValue(key, out existing); Stock[key] = existing + n;
+            return new Placement { Amount = n, Reason = "无空间" };
+        }
+        public int Existing(RouteTarget target, string id) { int count; Stock.TryGetValue(target.Key + ":" + id, out count); return count; }
+    }
+    private static List<Receipt> Run(List<RouteItem> items, List<RouteTarget> targets, Space s, StockOptions options = null)
+    { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
+    internal static int RunAll()
+    {
+        Filters(); Routes(); Ordering(); return checks;
+    }
+    private static void Ordering()
+    {
+        var saved = new List<string> { "a", "disabled", "b", "fallback" };
+        var active = new List<string> { "a", "b", "fallback" };
+        var result = OrderRules.Move(saved, active, "b", -1, "fallback");
+        Check(result.Where(active.Contains).SequenceEqual(new[] { "b", "a", "fallback" }), "hidden disabled rows do not swallow reorder action");
+        Check(OrderRules.Move(saved, active, "b", 1, "fallback").SequenceEqual(saved), "cannot move a regular target after fallback");
+        Check(OrderRules.Move(saved, active, "fallback", -1, "fallback").SequenceEqual(saved), "fallback position is fixed");
+        var priorities = new[] { new KeyValuePair<string, int>("z", 100), new KeyValuePair<string, int>("c", 5), new KeyValuePair<string, int>("d", 5) };
+        Check(OrderRules.AppendMissing(new string[0], priorities).SequenceEqual(new[] { "z", "c", "d" }), "legacy priority seeds once with stable equal-priority ties");
+        Check(OrderRules.AppendMissing(new[] { "c", "z" }, priorities).SequenceEqual(new[] { "c", "z", "d" }), "saved visible order always overrides legacy numeric priority");
+    }
+    private static void Filters()
+    {
+        for (int bits = 0; bits < 4; bits++)
+        {
+            bool a = (bits & 1) != 0, b = (bits & 2) != 0;
+            var f = new FilterFacts { Types = new List<string>() }; if (a) f.Types.Add("a"); if (b) f.Types.Add("b");
+            var xor = Group("any", Group("all", Leaf("type", "a"), Leaf("type", "b", true)), Group("all", Leaf("type", "a", true), Leaf("type", "b")));
+            Check(xor.Matches(f) == (a ^ b), "nested groups express XOR");
+            Check(FilterNode.Parse(xor.Serialize()).Matches(f) == (a ^ b), "nested codec preserves logic");
+        }
+        var exact = Leaf("item", "battery");
+        Check(exact.Matches(new FilterFacts { Id = "battery", Name = "电池" }), "exact ID matches localized item");
+        Check(!exact.Matches(new FilterFacts { Id = "large-battery", Name = "大电池" }), "exact ID doesn't exclude similar names");
+        Check(Leaf("name", "电池").Matches(new FilterFacts { Name = "大电池" }), "explicit keyword remains substring");
+        var r = Rule.FromLegacy("in~0~HOUSEHOLD_GOOD~清洁~777", "in~1~PAWN_TICKET_ID~当票~0~1", "and");
+        string raw = r.Serialize(); var migrated = Rule.Parse(raw);
+        Check(raw.StartsWith("v3~") && migrated.Priority == 777, "v3 seeds legacy priority");
+        Check(migrated.Matches(new[] { "HOUSEHOLD_GOOD" }, "清洁剂", "清洁剂"), "legacy include conjunction retained");
+        Check(!migrated.Matches(new[] { "HOUSEHOLD_GOOD", "PAWN_TICKET_ID" }, "清洁剂", "清洁剂 当票"), "legacy negative group retained");
+        migrated.Reject.Kind = "any";
+        Check(!migrated.Matches(new[] { "HOUSEHOLD_GOOD", "PAWN_TICKET_ID" }, "清洁剂", "清洁剂"), "exclude mode is independently editable");
+        Check(!migrated.Matches(new[] { "HOUSEHOLD_GOOD" }, "其它", "其它"), "exclude mode does not change receive mode");
+        migrated.DisplayName = "日用品~柜,自定义";
+        Check(Rule.Parse(migrated.Serialize()).DisplayName == migrated.DisplayName, "container name survives punctuation");
+        Check(!Group("any").Matches(new FilterFacts()) && Group("all").Matches(new FilterFacts()), "empty groups explicit");
+        bool rejected = false;
+        try { FilterNode.Parse("unknown:"); } catch (FormatException) { rejected = true; }
+        Check(rejected, "unknown filter rejected");
+    }
+    private static void Routes()
+    {
+        var daily = Target("daily", Leaf("type", "HOUSEHOLD_GOOD")); daily.Rule.Reject = Group("any", Leaf("item", "battery"), Leaf("item", "tape"));
+        var material = Target("material", Leaf("type", "MATERIAL"));
+        var battery = Item("battery", 2, "HOUSEHOLD_GOOD", "MATERIAL"); var cleaner = Item("cleaner", 1, "HOUSEHOLD_GOOD");
+        var space = new Space { Free = new Dictionary<string, int> { { "daily", 3 }, { "material", 3 } } };
+        var receipts = Run(new List<RouteItem> { battery, cleaner }, new List<RouteTarget> { daily, material }, space);
+        Check(receipts.Any(x => x.Item == battery && x.Target == daily && x.Reason == "本位置排除"), "local rejection explained");
+        Check(receipts.Single(x => x.Item == battery && x.Moved > 0).Target == material, "excluded item still reaches later target");
+        Check(receipts.Single(x => x.Item == cleaner && x.Moved > 0).Target == daily, "category minus exact item works");
+        RouteTarget a = Target("a"), b = Target("b"), fallback = Target("fallback"); fallback.Fallback = true;
+        var stack = Item("stack", 5);
+        space = new Space { Free = new Dictionary<string, int> { { "a", 3 }, { "b", 5 }, { "fallback", 10 } } };
+        receipts = Run(new List<RouteItem> { stack }, new List<RouteTarget> { fallback, a, b }, space);
+        Check(receipts.Where(x => x.Moved > 0).Select(x => x.Target.Key + x.Moved).SequenceEqual(new[] { "a3", "b2" }), "partial stack falls through and fallback is pinned last");
+        Check(stack.Remaining == 0 && receipts.Sum(x => x.Moved) == 5, "no duplication or loss");
+        var overlap = Item("overlap", 1, "MEDICAL", "HOUSEHOLD_GOOD");
+        var med = Target("med", Leaf("type", "MEDICAL"));
+        space = new Space { Free = new Dictionary<string, int> { { "med", 1 }, { "daily", 1 } } };
+        receipts = Run(new List<RouteItem> { overlap }, new List<RouteTarget> { med, daily }, space);
+        Check(receipts.Single(x => x.Moved > 0).Target == med, "first listed overlapping category wins");
+        overlap.Remaining = 1; space = new Space { Free = new Dictionary<string, int> { { "med", 1 }, { "daily", 1 } } };
+        receipts = Run(new List<RouteItem> { overlap }, new List<RouteTarget> { daily, med }, space);
+        Check(receipts.Single(x => x.Moved > 0).Target == daily, "reordering changes actual route");
+        var protectedItem = Item("keep", 3); protectedItem.HoldReason = "全局保护清单";
+        receipts = Run(new List<RouteItem> { protectedItem }, new List<RouteTarget> { fallback }, new Space { Free = new Dictionary<string, int> { { "fallback", 10 } } });
+        Check(receipts.Count == 1 && receipts[0].Target == null && protectedItem.Remaining == 3, "global protection overrides fallback");
+        var already = Item("already", 1); already.SourceKey = "a";
+        receipts = Run(new List<RouteItem> { already }, new List<RouteTarget> { a, fallback }, new Space { Free = new Dictionary<string, int> { { "a", 1 }, { "fallback", 1 } } });
+        Check(!receipts.Any(x => x.Moved > 0) && already.HoldReason == "已归位", "already placed item cannot drain to fallback");
+        var retained = Item("retained", 2);
+        receipts = Run(new List<RouteItem> { retained }, new List<RouteTarget> { a }, new Space { Free = new Dictionary<string, int> { { "a", 0 } } });
+        Check(retained.Remaining == 2 && receipts.Last().Reason.Contains("留在来源"), "no capacity retains remainder with explanation");
+        var vending = Target("vending"); vending.Vending = true;
+        var cheap = Item("cheap", 1); cheap.Price = 15;
+        var good = Item("good", 4); good.Price = 21; good.SourceKey = "second-source";
+        space = new Space { Free = new Dictionary<string, int> { { "vending", 10 }, { "fallback", 10 } } };
+        var options = new StockOptions { Enabled = true, LowCap = 1, HighCap = 2, Relative = 80 };
+        receipts = Run(new List<RouteItem> { cheap, good }, new List<RouteTarget> { vending, fallback }, space, options);
+        Check(receipts.First(x => x.Moved > 0).Item == good, "vending compares all sources before selecting");
+        Check(receipts.Where(x => x.Target == vending).Sum(x => x.Moved) == 1, "fixed relative floor rejects weak repeats");
+        Check(receipts.Where(x => x.Target == fallback).Sum(x => x.Moved) == 4, "vending leftovers continue to fallback");
+        good.Remaining = 4; space = new Space { Free = new Dictionary<string, int> { { "vending", 10 }, { "fallback", 10 } }, Stock = new Dictionary<string, int> { { "vending:good", 2 } } };
+        receipts = Run(new List<RouteItem> { good }, new List<RouteTarget> { vending, fallback }, space, options);
+        Check(receipts.Any(x => x.Target == vending && x.Reason.Contains("已达上限")) && receipts.Where(x => x.Target == vending).Sum(x => x.Moved) == 0, "existing stock cap explained and enforced");
+    }
+}

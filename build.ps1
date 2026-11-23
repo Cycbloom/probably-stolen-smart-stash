@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $managed = Join-Path $root 'Probably Stolen_Data/Managed'
 $framework = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2'
-$compiler = Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+$compiler = & (Join-Path $PSScriptRoot 'tools/compiler.ps1')
 $out = Join-Path $PSScriptRoot 'obj/SmartStash.dll'
 New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
 $refs = 'Assembly-CSharp','0Harmony','UnityEngine','UnityEngine.CoreModule','UnityEngine.UI','Unity.TextMeshPro','UnityEngine.InputLegacyModule','UnityEngine.UIModule','UnityEngine.TextRenderingModule'
@@ -17,11 +17,17 @@ if ($Check) { & (Join-Path $PSScriptRoot 'tools/verify.ps1') -Binary $out -Manag
 $dist = Join-Path $PSScriptRoot 'dist/SmartStash'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item -LiteralPath $out,(Join-Path $PSScriptRoot 'manifest.xml'),(Join-Path $PSScriptRoot 'README.md') -Destination $dist -Force
+$distDocs = Join-Path $dist 'docs'
+New-Item -ItemType Directory -Force -Path $distDocs | Out-Null
+foreach ($name in 'TESTING.md','PROVENANCE.md') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs/$name") -Destination $distDocs -Force }
 if ($Install) {
     if (Get-Process -Name 'Probably Stolen' -ErrorAction SilentlyContinue) { throw 'Close the game before installation; build is ready in dist.' }
     $target = Join-Path $root 'Mods/SmartStash'
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     Copy-Item -LiteralPath (Join-Path $dist 'SmartStash.dll'),(Join-Path $dist 'manifest.xml'),(Join-Path $dist 'README.md') -Destination $target -Force
+    $targetDocs = Join-Path $target 'docs'
+    New-Item -ItemType Directory -Force -Path $targetDocs | Out-Null
+    foreach ($name in 'TESTING.md','PROVENANCE.md') { Copy-Item -LiteralPath (Join-Path $distDocs $name) -Destination $targetDocs -Force }
     Write-Output "Installed: $target"
 }
 Write-Output "Built: $dist"

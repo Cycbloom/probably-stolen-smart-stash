@@ -20,18 +20,18 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.1.1 已启用；独立归仓、排除规则和售货机策略。");
+            Log("v0.2.0 已启用；统一整理方案与整批预览。");
         }
         public void OnDisable()
         {
             Enabled = false;
             ModHook.OnGameLoadedNormal -= Loaded;
-            Runner.Cancel(); Editor.Close(); MenuButton.Remove();
+            Runner.Clear(); Editor.Close(); MenuButton.Remove();
             ModHelper.RemoveGameOptions(Id); ModHelper.RemoveDebugFunctions(Id);
             if (driver != null) UnityEngine.Object.Destroy(driver);
             driver = null;
         }
-        private static void Loaded() { Runner.Cancel(); Editor.Close(); Storage.Migrate(); Settings.LoadStock(); }
+        private static void Loaded() { Runner.Clear(); Editor.Close(); Storage.Migrate(); Settings.LoadStock(); }
         internal static void Log(string message) { if (Logger != null) Logger.Log(message); }
         internal static void Warn(string message) { if (Logger != null) Logger.Warning(message); }
         internal static bool LegacyRunning { get { return ModHelper.IsModRunning(LegacyId); } }
@@ -50,7 +50,12 @@ namespace SmartStash
                 if (Settings.ConfigKey != KeyCode.None && Input.GetKeyDown(Settings.ConfigKey))
                 {
                     GameInventory grid = RenderHandler.RaycastElement<GameInventory>(Input.mousePosition, null);
-                    if (grid != null) Editor.Open(grid);
+                    if (grid == null)
+                    {
+                        GameItem hit = RenderHandler.RaycastElement<GameItem>(Input.mousePosition, null);
+                        if (hit != null) grid = hit.parentInventory;
+                    }
+                    Editor.Open(grid);
                 }
                 else if (Settings.StashKey != KeyCode.None && Input.GetKeyDown(Settings.StashKey)) Runner.Start();
             }
@@ -68,6 +73,8 @@ namespace SmartStash
         internal static bool VendingEnabled { get { return vendingEnabled.Value; } }
         internal static float Minimum, Relative;
         internal static int LowCap = 1, HighCap = 2;
+        internal static StockOptions StockSnapshot()
+        { return new StockOptions { Enabled = VendingEnabled, Minimum = Minimum, Relative = Relative, LowCap = LowCap, HighCap = HighCap }; }
         private const string Section = "智能归仓 Smart Stash";
         private static KeyCode ParseKey(string text, KeyCode fallback)
         {

@@ -6,6 +6,7 @@ namespace SmartStash
 {
     internal static class Storage
     {
+        internal static int Revision;
         internal static bool InStore
         {
             get
@@ -59,13 +60,20 @@ namespace SmartStash
         internal static Rule Read(GameInventory grid)
         {
             string key = Key(grid);
-            Rule r = key == null ? null : Rule.Parse(ModHelper.GetModData(Core.Id, key, null));
-            if (r != null) return r;
+            string current = key == null ? null : ModHelper.GetModData(Core.Id, key, null);
+            Rule r = Rule.Parse(current);
+            if (r != null) { if (r.Input) r.Output = false; return r; }
+            if (current != null)
+            {
+                Core.Warn("位置规则损坏，已停止此位置参与整理：" + key);
+                return new Rule { Receive = new FilterNode(), Reject = new FilterNode() };
+            }
             // Import on first use too: supports enabling the new mod mid-session.
             string old = key == null ? null : ModHelper.GetModData(Core.LegacyId, key, null);
             if (old != null)
             {
                 r = Rule.FromLegacy(old, ModHelper.GetModData(Core.LegacyId, "x:" + key, null), ModHelper.GetModData(Core.LegacyId, "m:" + key, null));
+                if (r.Input) r.Output = false;
                 Save(grid, r); return r;
             }
             return new Rule { Output = Settings.CrateOutput && UnlockedCrate(grid) };
@@ -74,8 +82,55 @@ namespace SmartStash
         {
             string key = Key(grid);
             if (key == null) throw new InvalidOperationException("临时位置没有可保存的标识。");
-            ModHelper.SetModData(Core.Id, key, rule.Serialize());
+            string raw = rule.Serialize();
+            if (Rule.Parse(raw) == null) throw new InvalidOperationException("条件过多或过深，不能保存此规则。");
+            if (ModHelper.GetModData(Core.Id, key, null) != raw) { ModHelper.SetModData(Core.Id, key, raw); Revision++; }
         }
+        internal static string Display(GameInventory grid, Rule rule)
+        {
+            if (!string.IsNullOrEmpty(rule.DisplayName)) return rule.DisplayName;
+            string key = Key(grid);
+            switch (key)
+            {
+                case "r:root": return "主库存";
+                case "r:backInv": return "后柜台";
+                case "r:frontInv": return "前柜台";
+                case "r:hidden": return "隐蔽仓";
+                case "r:showcase": return "展示柜";
+                case "r:afterhour": return "外出库存";
+                case "r:hireling": return "雇员库存";
+            }
+            return Name(grid);
+        }
+        internal static List<string> Order()
+        {
+            var order = Codec.ReadList(ModHelper.GetModData(Core.Id, "route_order", ""));
+            var remaining = new List<KeyValuePair<string, Rule>>();
+            foreach (string key in ModHelper.GetModDataKeys(Core.Id))
+            {
+                if (!(key.StartsWith("r:", StringComparison.Ordinal) || key.StartsWith("i:", StringComparison.Ordinal)) || order.Contains(key)) continue;
+                Rule rule = Rule.Parse(ModHelper.GetModData(Core.Id, key, null));
+                if (rule != null && rule.Input) remaining.Add(new KeyValuePair<string, Rule>(key, rule));
+            }
+            // Legacy priority is used only to seed the visible list, never as a second runtime sort.
+            return OrderRules.AppendMissing(order, remaining.Select(p => new KeyValuePair<string, int>(p.Key, p.Value.Priority)));
+        }
+        internal static void SaveOrder(List<string> order) { SaveSetting("route_order", Codec.List(order.Distinct())); }
+        internal static string Fallback
+        {
+            get { return ModHelper.GetModData(Core.Id, "fallback", ""); }
+            set { SaveSetting("fallback", value ?? ""); }
+        }
+        internal static List<string> ProtectedIds()
+        { return Codec.ReadList(ModHelper.GetModData(Core.Id, "protected_ids", "")); }
+        internal static void SaveProtected(IEnumerable<string> ids)
+        { SaveSetting("protected_ids", Codec.List(ids.Distinct())); }
+        private static void SaveSetting(string key, string value)
+        { if (ModHelper.GetModData(Core.Id, key, "") != value) { ModHelper.SetModData(Core.Id, key, value); Revision++; } }
+        internal static void RememberItem(GameItem item)
+        { ModHelper.SetModData(Core.Id, "label:" + Codec.Encode(item.identifier), item.GetDisplayName(false)); }
+        internal static string ItemLabel(string id)
+        { return ModHelper.GetModData(Core.Id, "label:" + Codec.Encode(id), id); }
         internal static void Migrate()
         {
             int imported = 0;
