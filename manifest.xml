@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>local.smart_stash</ID>
+  <Name>智能归仓 Smart Stash</Name>
+  <Author>self</Author>
+  <ModVersion>0.1.0</ModVersion>
+  <Description>独立的一键归仓模组：输入/输出位置、优先级、三态类型排除、关键词且/或与物品点选、典当标签、售货机收益优先补货。自动复制旧版归仓与伴随补丁的存档规则，不改原数据。无需原版 One-Key Stash；切换时请停用原版及两个伴随补丁。灵感来自 sdjybn 的 One-Key Stash。</Description>
+  <GameVersions><Version>0.46D</Version></GameVersions>
+  <Prerequisites/>
+  <Assemblies><Assembly>SmartStash.dll</Assembly></Assemblies>
+  <Capabilities/>
+</Manifest>
