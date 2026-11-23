@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.1.0 已启用；独立归仓、排除规则和售货机策略。");
+            Log("v0.1.1 已启用；独立归仓、排除规则和售货机策略。");
         }
         public void OnDisable()
         {
@@ -62,8 +62,8 @@ namespace SmartStash
     {
         private static ConfigEntry<string> stashKey, configKey;
         private static ConfigEntry<bool> crateOutput, vendingEnabled;
-        internal static KeyCode StashKey { get { return ParseKey(stashKey.Value, KeyCode.Semicolon); } }
-        internal static KeyCode ConfigKey { get { return ParseKey(configKey.Value, KeyCode.None); } }
+        internal static KeyCode StashKey { get { return ParseKey(stashKey.Value, KeyCode.Tab); } }
+        internal static KeyCode ConfigKey { get { return ParseKey(configKey.Value, KeyCode.BackQuote); } }
         internal static bool CrateOutput { get { return crateOutput.Value; } }
         internal static bool VendingEnabled { get { return vendingEnabled.Value; } }
         internal static float Minimum, Relative;
@@ -76,8 +76,8 @@ namespace SmartStash
         internal static void Register()
         {
             ModConfig c = ModHelper.GetConfig(Core.Id);
-            stashKey = c.Define("keybind", "Semicolon", Section, () => "归仓快捷键（键名）", null, () => "默认 Semicolon（;），可在游戏按键设置中重新绑定。", false);
-            configKey = c.Define("configkey", "None", Section, () => "配置快捷键（键名）", null, () => "指向容器格子后按此键；None 表示未绑定。", false);
+            stashKey = c.Define("keybind", "Tab", Section, () => "归仓快捷键（键名）", null, () => "默认 Tab，可在游戏按键设置中重新绑定。", false);
+            configKey = c.Define("configkey", "BackQuote", Section, () => "配置快捷键（键名）", null, () => "默认 BackQuote（`，反引号）；指向容器格子后按此键。None 表示未绑定。", false);
             crateOutput = c.Define("crateoutput", true, Section, () => "已开锁物资箱默认输出", () => "显式设置的参与方式优先；上锁箱子不会搬运。", false);
             vendingEnabled = c.Define("vending", true, Section, () => "售货机收益优先补货", () => "只影响本模组归仓，关闭后售货机按普通输入位置处理。", false);
             ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "stash_key", () => "智能归仓", () => StashKey, v => stashKey.Set(v.ToString()), () => "执行本场景内的归仓。原版一键归仓同时启用时，新版暂停搬运。");
