@@ -121,7 +121,8 @@ namespace SmartStash
             if (machine) b.AddLabel("售货机自动按收益补货，同类达到数量上限就停止；下方可以排除不想出售的物品。");
             b.BeginRow(14, TextAnchor.UpperLeft);
             b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
-            b.AddHeader(machine ? "允许出售的类别" : "这个区域专门放什么？");
+            b.AddHeader(machine ? "允许出售的类别" : "这个区域收哪些类别？");
+            b.AddLabel("可多选 · 再点已选类别可取消"); b.Last.SetTextColor(Muted);
             b.BeginGrid(3, 160, 72, 8);
             for (int i = 0; i < MainTypes.Length; i++) PurposeTile(b, MainTypes[i], MainNames[i]);
             b.End();
@@ -182,7 +183,7 @@ namespace SmartStash
         {
             var simple = AreaFilters.Simple(selected.Rule.Positive);
             bool on = selected.Rule.Input && simple != null && simple.Children.Any(c => c.Kind == "type" && c.Value == type);
-            b.AddButton((on ? "✓  " : "") + name, () => { AreaFilters.SetPurpose(selected.Rule, type); if (!smoke && Storage.Fallback == selected.Key) Storage.Fallback = ""; Persist(); Render(); });
+            b.AddButton((on ? "✓  " : "") + name, () => { AreaFilters.ToggleType(selected.Rule, type); if (!smoke && Storage.Fallback == selected.Key) Storage.Fallback = ""; Persist(); Render(); });
             if (b.Last.text != null) b.Last.text.fontSize = 22;
             b.Last.SetTextColor(on ? Accent : new Color(.88f, .88f, .84f, 1f));
             if (b.Last.image != null) b.Last.SetImageColor(on ? new Color(.25f, .38f, .27f, 1f) : new Color(.18f, .22f, .21f, 1f));

@@ -75,6 +75,7 @@ namespace SmartStash
             var types = node.Children.Where(c => c.Kind == "type").Select(c => typeName(c.Value)).ToList();
             int items = node.Children.Count(c => c.Kind == "item");
             string text = string.Join("、", types.Take(3).ToArray());
+            if (types.Count > 3) text += "等 " + types.Count + " 类";
             if (items > 0) text += (text.Length > 0 ? " · " : "") + items + " 种指定物品";
             if (node.Children.Any(c => c.Kind == "name" || c.Kind == "text")) text += (text.Length > 0 ? " · " : "") + "按关键词分类";
             return text;
@@ -87,7 +88,7 @@ namespace SmartStash
         }
         internal static void ToggleType(Rule rule, string type)
         {
-            var root = Simple(rule.Positive) ?? new FilterNode();
+            var root = (rule.Input ? Simple(rule.Positive) : null) ?? new FilterNode();
             root.Kind = "any";
             var child = root.Children.FirstOrDefault(c => c.Kind == "type" && c.Value == type);
             if (child == null) root.Children.Add(new FilterNode { Kind = "type", Value = type }); else root.Children.Remove(child);
