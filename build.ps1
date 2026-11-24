@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item -LiteralPath $out,(Join-Path $PSScriptRoot 'manifest.xml'),(Join-Path $PSScriptRoot 'README.md') -Destination $dist -Force
 $distDocs = Join-Path $dist 'docs'
 New-Item -ItemType Directory -Force -Path $distDocs | Out-Null
-foreach ($name in 'TESTING.md','PROVENANCE.md') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs/$name") -Destination $distDocs -Force }
+foreach ($name in 'TESTING.md','PROVENANCE.md','SPECIAL_AREAS.md') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs/$name") -Destination $distDocs -Force }
 if ($Install) {
     if (Get-Process -Name 'Probably Stolen' -ErrorAction SilentlyContinue) { throw 'Close the game before installation; build is ready in dist.' }
     $target = Join-Path $root 'Mods/SmartStash'
@@ -28,7 +28,7 @@ if ($Install) {
     Copy-Item -LiteralPath (Join-Path $dist 'SmartStash.dll'),(Join-Path $dist 'manifest.xml'),(Join-Path $dist 'README.md') -Destination $target -Force
     $targetDocs = Join-Path $target 'docs'
     New-Item -ItemType Directory -Force -Path $targetDocs | Out-Null
-    foreach ($name in 'TESTING.md','PROVENANCE.md') { Copy-Item -LiteralPath (Join-Path $distDocs $name) -Destination $targetDocs -Force }
+    foreach ($name in 'TESTING.md','PROVENANCE.md','SPECIAL_AREAS.md') { Copy-Item -LiteralPath (Join-Path $distDocs $name) -Destination $targetDocs -Force }
     Write-Output "Installed: $target"
 }
 Write-Output "Built: $dist"

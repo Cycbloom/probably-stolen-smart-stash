@@ -82,7 +82,7 @@ namespace SmartStash
         {
             if (!IsOpen || selected == null) return;
             if (!smoke) Storage.Save(selected.Grid, selected.Rule);
-            status.SetText("已保存 · " + selected.Name + "：" + AreaFilters.Purpose(selected.Rule, TypeName));
+            status.SetText("已保存 · " + selected.Name + "：" + Purpose(selected));
         }
         private static void Areas(CustomUIBuilder b)
         {
@@ -103,10 +103,19 @@ namespace SmartStash
         }
         private static void AreaCard(CustomUIBuilder b, InventoryEntry entry)
         {
-            string purpose = AreaFilters.Purpose(entry.Rule, TypeName);
+            string purpose = Purpose(entry);
             bool ignored = !smoke && Storage.IgnoredAreas().Contains(entry.Key);
             b.AddButton(entry.Name + "\n" + (ignored ? "暂停整理" : purpose), () => { selected = entry; moreTypes = false; view = "area"; Render(); });
-            b.Last.SetTextColor(entry.Rule.Input && !ignored ? Accent : Muted);
+            b.Last.SetTextColor(!ignored && (entry.Rule.Input || (!smoke && entry.Grid != null && (Fridge.Smart(entry.Grid) || Vending.Machine(entry.Grid) != null))) ? Accent : Muted);
+        }
+        private static string Purpose(InventoryEntry entry)
+        {
+            if (!smoke && entry.Grid != null)
+            {
+                if (Fridge.Smart(entry.Grid)) return Fridge.Name(Fridge.Zone(entry.Grid)) + " · 只收可增值物品" + (entry.Rule.Input ? "（已限定类别）" : "");
+                if (Vending.Machine(entry.Grid) != null) return "售货机 · 自动收益补货" + (entry.Rule.Input ? "（已限定类别）" : "");
+            }
+            return AreaFilters.Purpose(entry.Rule, TypeName);
         }
         private static void Area(CustomUIBuilder b)
         {
@@ -114,11 +123,24 @@ namespace SmartStash
             Rule rule = entry.Rule;
             b.BeginRow(10, TextAnchor.MiddleLeft).AddButton("‹ 所有储藏区", () => { StopPick(); view = "areas"; Render(); }); ButtonStyle(b.Last, 160, 34);
             b.AddHeader(entry.Name); b.End();
-            b.AddLabel("这里存放：" + AreaFilters.Purpose(rule, TypeName)); b.Last.SetTextColor(Accent);
+            b.AddLabel("这里存放：" + Purpose(entry)); b.Last.SetTextColor(Accent);
             bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
-            if (machine) b.AddLabel("售货机自动按收益补货，同类达到数量上限就停止；下方可以排除不想出售的物品。");
+            ColdZone zone = !smoke && entry.Grid != null ? Fridge.Zone(entry.Grid) : ColdZone.None;
+            bool special = machine || zone != ColdZone.None;
             b.BeginRow(14, TextAnchor.UpperLeft);
             b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
+            if (machine) VendingOptions(b);
+            if (zone != ColdZone.None) FridgeOptions(b, zone);
+            if (special)
+            {
+                b.AddButton(rule.Input ? "取消类别限制（保留排除项）" : "限定接收类别…（可选）", () =>
+                {
+                    if (!rule.Input) rule.Receive = new FilterNode();
+                    rule.Input = !rule.Input; rule.Output = false; Persist(); Render();
+                }); ButtonStyle(b.Last, 440, 34);
+            }
+            if (!special || rule.Input)
+            {
             b.AddHeader(machine ? "允许出售的类别" : "这个区域收哪些类别？");
             b.AddLabel("可多选 · 主类别选择整组标签 · 部分选中时点击补全"); b.Last.SetTextColor(Muted);
             b.BeginGrid(3, 160, 72, 8);
@@ -126,8 +148,12 @@ namespace SmartStash
             b.End();
             b.BeginRow(8, TextAnchor.MiddleLeft);
             b.AddButton(moreTypes ? "收起具体标签" : "展开具体标签", () => { moreTypes = !moreTypes; Render(); }); ButtonStyle(b.Last, 150, 32);
-            b.AddButton("其它杂物", () => { AreaFilters.SetPurpose(rule, "*"); Persist(); Render(); }); ButtonStyle(b.Last, 150, 32);
-            b.AddButton("清除用途", () => { rule.Input = false; rule.Output = false; if (!smoke && Storage.Fallback == entry.Key) Storage.Fallback = ""; Persist(); Render(); }); ButtonStyle(b.Last, 150, 32); b.End();
+            if (!special)
+            {
+                b.AddButton("其它杂物", () => { AreaFilters.SetPurpose(rule, "*"); Persist(); Render(); }); ButtonStyle(b.Last, 150, 32);
+                b.AddButton("清除用途", () => { rule.Input = false; rule.Output = false; if (!smoke && Storage.Fallback == entry.Key) Storage.Fallback = ""; Persist(); Render(); }); ButtonStyle(b.Last, 150, 32);
+            }
+            b.End();
             if (moreTypes)
             {
                 foreach (var category in CategoryGroups.All)
@@ -161,6 +187,7 @@ namespace SmartStash
                 ButtonStyle(b.Last, 440, 34);
                 if (receive != null) ItemList(b, receive, rule.Receive, false);
             }
+            }
             b.End();
             b.BeginPanel(270, -1, TextAnchor.UpperLeft, 12, 10, "exclude");
             b.AddHeader("这些物品不要放进来");
@@ -185,6 +212,34 @@ namespace SmartStash
             bool ignored = !smoke && Storage.IgnoredAreas().Contains(entry.Key);
             b.AddToggle("此区域暂不整理", ignored, on => { if (!smoke) Storage.IgnoreArea(entry.Key, on); Render(); });
             b.AddLabel("已放对的物品保持原位；放错的会自动归类。同种物品尽量集中，空间不足则保留原处。"); b.Last.SetTextColor(Muted);
+        }
+        private static void FridgeOptions(CustomUIBuilder b, ColdZone zone)
+        {
+            b.AddHeader("冰箱 · " + Fridge.Name(zone));
+            b.AddLabel(zone == ColdZone.Chill ? "优先收纳饮料、配给水、指定瓶装水；Nudka 烈酒优先冷冻，放不下可冷藏。" : "优先收纳指定冰淇淋与 Nudka 烈酒；冷藏满后可收仍能获得冷藏加成的饮料。");
+            b.AddLabel("只选择游戏判定能获得本区加成的物品，不会把所有食品塞进来。需要供电，并由游戏在结算时施加加成。"); b.Last.SetTextColor(Muted);
+            b.AddToggle("只收可增值物品（推荐）", Fridge.Smart(selected.Grid), on => { Fridge.SetSmart(selected.Grid, on); Persist(); Render(); });
+            if (!Fridge.Smart(selected.Grid)) b.AddLabel("已关闭增值筛选；请在下方指定普通收纳类别。游戏自身的接收限制仍然生效。");
+            b.AddLabel("正确分区里的物品保留，不会直接拿去售货机补货；本区满了会尝试其它合适位置。"); b.Last.SetTextColor(Muted);
+        }
+        private static void VendingOptions(CustomUIBuilder b)
+        {
+            b.AddHeader("售货机 · 收益优先补货");
+            b.AddLabel(Settings.VendingEnabled ? "自动比较所有可整理库存；同种达到上限就停止，不清空机内存货。设置仅影响这台售货机。" : "售货机自动补货总开关已关闭，可在游戏模组设置中开启。");
+            var stock = Storage.StockFor(selected.Grid, Settings.StockSnapshot());
+            StockSlider(b, "低成交率物品每种上限（0=不限）", stock.LowCap, 9, v => stock.LowCap = v, stock);
+            StockSlider(b, "高成交率物品每种上限（0=不限）", stock.HighCap, 9, v => stock.HighCap = v, stock);
+            StockSlider(b, "最低补货分数（0=不限制）", (int)stock.Minimum, 500, v => stock.Minimum = v, stock);
+            StockSlider(b, "相对最佳候选下界 %（0=不限制）", (int)stock.Relative, 100, v => stock.Relative = v, stock);
+        }
+        private static void StockSlider(CustomUIBuilder b, string name, int value, int max, Action<int> update, StockOptions stock)
+        {
+            b.AddLabel(name + "：" + value); var label = b.Last;
+            b.AddSlider(0, max, value, v =>
+            {
+                int number = Mathf.RoundToInt(v); update(number); Storage.SaveStock(selected.Grid, stock);
+                label.SetText(name + "：" + number); status.SetText("已保存 · 此售货机补货设置");
+            }, true); b.Last.SetPreferredSize(460, 28);
         }
         private static void CategoryTile(CustomUIBuilder b, CategoryGroup category)
         {

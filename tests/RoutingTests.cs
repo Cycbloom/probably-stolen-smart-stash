@@ -34,7 +34,60 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); Categories(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); return checks;
+    }
+    private static void ColdStorage()
+    {
+        var chill = Target("chill"); chill.Cold = ColdZone.Chill;
+        var freeze = Target("freeze"); freeze.Cold = ColdZone.Freeze;
+        var food = Target("food", Leaf("type", "FOOD"));
+        var vending = Target("vending"); vending.Vending = true;
+        var drink = Item("drink", 1, "FOOD"); drink.ChillBonus = 20; drink.FreezeBonus = 20;
+        var icecream = Item("icecream", 1, "FOOD"); icecream.FreezeBonus = 25;
+        var spirit = Item("spirit", 1, "FOOD"); spirit.ChillBonus = 20; spirit.FreezeBonus = 25;
+        var bread = Item("bread", 1, "FOOD");
+        var areas = new List<RouteTarget> { chill, freeze, food, vending };
+        var space = new Space { Free = areas.ToDictionary(a => a.Key, a => 20) };
+        var options = new StockOptions { Enabled = true, LowCap = 1, HighCap = 2 };
+        var receipts = AreaPolicy.Sort(new List<RouteItem> { drink, icecream, spirit, bread }, areas, space, options).Where(r => r.Moved > 0).ToList();
+        Check(receipts.Single(r => r.Item == drink).Target == chill, "qualifying drink reserves chill space before vending");
+        Check(receipts.Single(r => r.Item == icecream).Target == freeze, "icecream only enters freezer");
+        Check(receipts.Single(r => r.Item == spirit).Target == freeze, "spirit chooses stronger freezer bonus");
+        Check(receipts.Single(r => r.Item == bread).Target == vending, "ordinary food with no bonus does not consume fridge space");
+        var overflowDrink = Item("overflow", 1, "FOOD"); overflowDrink.ChillBonus = 20; overflowDrink.FreezeBonus = 20;
+        var priorityIcecream = Item("icecream2", 1, "FOOD"); priorityIcecream.FreezeBonus = 25;
+        space.Free["chill"] = 0; space.Free["freeze"] = 1;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { overflowDrink, priorityIcecream }, areas, space, options).ToList();
+        Check(receipts.Where(r => r.Target == freeze && r.Moved > 0).Single().Item == priorityIcecream, "chill overflow cannot crowd out goods needing freezer bonus");
+        space.Free["freeze"] = 1;
+        overflowDrink = Item("overflow2", 1, "FOOD"); overflowDrink.ChillBonus = 20; overflowDrink.FreezeBonus = 20;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { overflowDrink }, areas, space, options).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == freeze, "spare freezer capacity can chill drinks when chill zone is full");
+        space.Free["chill"] = 20; space.Free["freeze"] = 20;
+        spirit = Item("spirit", 1, "FOOD"); spirit.ChillBonus = 20; spirit.FreezeBonus = 25; spirit.SourceKey = "chill";
+        receipts = AreaPolicy.Sort(new List<RouteItem> { spirit }, areas, space, options).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == freeze, "spirit in wrong fridge zone can move to better zone");
+        drink = Item("drink", 1, "FOOD"); drink.ChillBonus = 20; drink.SourceKey = "chill";
+        receipts = AreaPolicy.Sort(new List<RouteItem> { drink }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0) && drink.HoldReason.Contains("冰箱"), "correct fridge contents are preserved instead of restocked into vending");
+        drink = Item("drink", 1, "FOOD"); drink.ChillBonus = 20;
+        chill.Rule.Reject = Leaf("item", "drink");
+        Check(!AreaPolicy.Accepts(drink, chill), "fridge gain never overrides local exclusion");
+        chill.Rule.Reject = Group("any"); space.Free["chill"] = 0;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { drink }, new List<RouteTarget> { chill, food }, space, options).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == food, "full fridge leaves appropriate ordinary storage available");
+        var defaults = new StockOptions { Enabled = true, LowCap = 1, HighCap = 2, Relative = 20 };
+        var saved = new StockOptions { LowCap = 3, HighCap = 4, Minimum = 12, Relative = 35 };
+        var loaded = StockOptions.Parse(saved.Serialize(), defaults);
+        Check(loaded.Enabled && loaded.LowCap == 3 && loaded.HighCap == 4 && loaded.Minimum == 12 && loaded.Relative == 35, "per-machine settings roundtrip without overriding global enable switch");
+        loaded.HighCap = 8;
+        Check(defaults.HighCap == 2, "editing machine settings never changes shared defaults");
+        Check(StockOptions.Parse("v1~NaN~2~3~4", defaults).HighCap == 2, "invalid per-machine settings fall back safely");
+        var v1 = Target("v1"); v1.Vending = true; v1.Stock = new StockOptions { Enabled = true, HighCap = 1 };
+        var v2 = Target("v2"); v2.Vending = true; v2.Stock = new StockOptions { Enabled = true, HighCap = 3 };
+        var stockItem = Item("sale", 8); space = new Space { Free = new Dictionary<string, int> { { "v1", 10 }, { "v2", 10 } } };
+        receipts = AreaPolicy.Sort(new List<RouteItem> { stockItem }, new List<RouteTarget> { v1, v2 }, space, defaults).ToList();
+        Check(receipts.Where(r => r.Target == v1).Sum(r => r.Moved) == 1 && receipts.Where(r => r.Target == v2).Sum(r => r.Moved) == 3, "different vending machines enforce their own caps in same run");
     }
     private static void Categories()
     {

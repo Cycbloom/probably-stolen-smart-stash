@@ -5,7 +5,7 @@ namespace SmartStash
         internal static GameItem Machine(GameInventory grid)
         {
             GameItem p = grid.GetParentItem();
-            return p != null && VendingMachineHelper.GetVendingInventory(p) == grid ? p : null;
+            return p != null && p.IsTag(VendingMachineHelper.VENDING_MACHINE_TAG) && VendingMachineHelper.GetVendingInventory(p) == grid ? p : null;
         }
         internal static float Multiplier(GameItem item, int price)
         {

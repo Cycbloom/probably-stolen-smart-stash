@@ -77,10 +77,11 @@ namespace SmartStash
             var ignoredBodies = new HashSet<GameItem>(grids.Where(g => ignored.Contains(Storage.Key(g))).Select(g => g.GetParentItem()).Where(i => i != null));
             grids = grids.Where(g => !ignored.Contains(Storage.Key(g)) && !ignored.Any(k =>
                 grids.Any(parent => Storage.Key(parent) == k && GraphUtils.FindParentEquals(g, parent)))).ToList();
-            var targets = grids.Where(g => rules[g].Input || (report.Options.Enabled && Vending.Machine(g) != null))
-                .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = Rule.Parse(rules[g].Serialize()),
-                    Fallback = rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
-                    Vending = Vending.Machine(g) != null, Native = g }).ToList();
+            var targets = grids.Where(g => rules[g].Input || Fridge.Smart(g) || (report.Options.Enabled && Vending.Machine(g) != null))
+                .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = EffectiveRule(g, rules[g]),
+                    Fallback = !Fridge.Smart(g) && Vending.Machine(g) == null && rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
+                    Cold = Fridge.Smart(g) ? Fridge.Zone(g) : ColdZone.None,
+                    Vending = Vending.Machine(g) != null, Stock = Vending.Machine(g) != null ? Storage.StockFor(g, report.Options) : null, Native = g }).ToList();
             var sources = grids.Where(g => Storage.AutomaticSource(g, rules[g])).ToList();
             var parents = new HashSet<GameItem>(ignoredBodies);
             foreach (var grid in sources.Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())
@@ -104,12 +105,19 @@ namespace SmartStash
                     report.Items.Add(new RouteItem { Token = Storage.Key(source) + ":" + item.uniqueId, SourceKey = Storage.Key(source),
                         Facts = new FilterFacts { Id = item.identifier, Name = name, Types = types, Text = name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray()) },
                         HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount, Price = price, Multiplier = Vending.Multiplier(item, price),
+                        ChillBonus = Fridge.Bonus(item, ColdZone.Chill), FreezeBonus = Fridge.Bonus(item, ColdZone.Freeze),
                         Sellable = price > 0 && !HopperHelper.IsHopper(item), Native = new NativeSource { Item = item, Grid = source } });
                     yield return null;
                 }
             StockOptions options = report.Options;
             IRouteSpace space = report.Preview ? (IRouteSpace)new PreviewSpace(report) : new LiveSpace();
             foreach (Receipt receipt in AreaPolicy.Sort(report.Items, targets, space, options)) yield return receipt;
+        }
+        private static Rule EffectiveRule(GameInventory grid, Rule rule)
+        {
+            var copy = Rule.Parse(rule.Serialize());
+            if (!copy.Input && (Fridge.Smart(grid) || Vending.Machine(grid) != null)) copy.Receive = new FilterNode { Kind = "all" };
+            return copy;
         }
     }
     internal sealed class LiveSpace : IRouteSpace

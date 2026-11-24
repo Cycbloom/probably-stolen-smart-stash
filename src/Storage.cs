@@ -133,11 +133,16 @@ namespace SmartStash
         {
             string key = Key(grid);
             var item = grid.GetParentItem();
+            if (Fridge.Zone(grid) != ColdZone.None) return true;
             bool storage = grid is GameGridInventory && item != null && (item.IsTag("LOCKED_CONTAINER_TAG") ? Settings.CrateOutput && UnlockedCrate(grid) : item.IsGameItemType("STORAGE"));
             return AreaPolicy.SafeSource(key, rule.Input, storage,
                 item != null && item.IsGameItemType("MACHINE"), grid.IsInsertLocked() && !grid.IsRemoveLocked(), Vending.Machine(grid) != null, rule.Output);
         }
-        private static void SaveSetting(string key, string value)
+        internal static StockOptions StockFor(GameInventory grid, StockOptions defaults)
+        { return StockOptions.Parse(ModHelper.GetModData(Core.Id, "stock:" + Key(grid), ""), defaults); }
+        internal static void SaveStock(GameInventory grid, StockOptions options)
+        { SaveSetting("stock:" + Key(grid), options.Serialize()); }
+        internal static void SaveSetting(string key, string value)
         { if (ModHelper.GetModData(Core.Id, key, "") != value) { ModHelper.SetModData(Core.Id, key, value); Revision++; } }
         internal static void RememberItem(GameItem item)
         { ModHelper.SetModData(Core.Id, "label:" + Codec.Encode(item.identifier), item.GetDisplayName(false)); }
@@ -214,6 +219,8 @@ namespace SmartStash
         internal static string Name(GameInventory grid)
         {
             GameItem p = grid.GetParentItem();
+            ColdZone zone = Fridge.Zone(grid);
+            if (zone != ColdZone.None) return p.GetDisplayName(false) + " / " + Fridge.Name(zone);
             return p == null ? (Key(grid) ?? "临时格子") : p.GetDisplayName(false) + " / " + (grid.identifier ?? "格子");
         }
     }

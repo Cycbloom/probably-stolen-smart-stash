@@ -13,7 +13,7 @@ namespace SmartStash
             return key == "r:root" || key == "r:backInv" || key == "r:frontInv" || key == "r:hidden" || key == "r:afterhour" || assigned || storage || legacyOutput;
         }
         internal static bool Accepts(RouteItem item, RouteTarget area)
-        { return !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
+        { return (area.Cold == ColdZone.None || Fridge.Bonus(item, area.Cold) > 0) && !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
         internal static int Specificity(FilterNode node, FilterFacts facts)
         {
             if (!node.Matches(facts)) return -1;
@@ -28,6 +28,8 @@ namespace SmartStash
             // A full dedicated area never spills classified goods into a miscellaneous area.
             if (matches.Any(a => !a.Fallback)) matches = matches.Where(a => !a.Fallback).ToList();
             return matches.OrderBy(a => a.Fallback)
+                .ThenByDescending(a => Fridge.Bonus(item, a.Cold))
+                .ThenBy(a => a.Cold)
                 .ThenByDescending(a => Specificity(a.Rule.Positive, item.Facts))
                 .ThenByDescending(a => space.Existing(a, item.Facts.Id) > 0)
                 .ThenBy(a => a.Key, StringComparer.Ordinal).ToList();
@@ -37,13 +39,25 @@ namespace SmartStash
             var home = areas.FirstOrDefault(a => a.Key == item.SourceKey && !a.Fallback && Accepts(item, a));
             if (home == null) return false;
             int own = Specificity(home.Rule.Positive, item.Facts);
-            return !areas.Any(a => !a.Fallback && Accepts(item, a) && Specificity(a.Rule.Positive, item.Facts) > own);
+            return !areas.Any(a => !a.Fallback && Accepts(item, a) && (Fridge.Bonus(item, a.Cold) > Fridge.Bonus(item, home.Cold) || Specificity(a.Rule.Positive, item.Facts) > own));
         }
         internal static IEnumerable<Receipt> Sort(List<RouteItem> items, List<RouteTarget> areas, IRouteSpace space, StockOptions options)
         {
-            // Restock from safe owned storage automatically; normal storage then keeps already sorted items.
+            // Cold storage reserves only qualifying goods before vending can take them.
+            var cold = areas.Where(a => a.Cold != ColdZone.None).ToList();
+            foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason))
+                .OrderByDescending(i => Math.Max(i.ChillBonus, i.FreezeBonus))
+                .ThenBy(i => cold.Count(a => Accepts(i, a))))
+            {
+                if (AlreadyHome(item, cold))
+                {
+                    item.HoldReason = "已在对应冰箱分区";
+                    yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
+                }
+                foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, cold, space), space, options, false)) yield return receipt;
+            }
             foreach (var receipt in Routing.Run(items, areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
-            var stores = areas.Where(a => !a.Vending).ToList();
+            var stores = areas.Where(a => !a.Vending && a.Cold == ColdZone.None).ToList();
             foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
             {
                 if (AlreadyHome(item, stores))
