@@ -34,7 +34,42 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); Categories(); return checks;
+    }
+    private static void Categories()
+    {
+        var medical = CategoryGroups.All.Single(c => c.Name == "药品医疗");
+        var material = CategoryGroups.All.Single(c => c.Name == "材料");
+        var rule = new Rule { Reject = Group("any", Leaf("item", "excluded")) };
+        Check(CategoryGroups.Count(rule, medical) == 0, "unassigned area has no selected medical tags");
+        CategoryGroups.Toggle(rule, medical);
+        Check(rule.Matches(new[] { "MEDICAL" }, "medicine", "") && rule.Matches(new[] { "MEDICAL_TOOL" }, "instrument", ""), "medical shortcut accepts both medicine and medical tools");
+        Check(CategoryGroups.Selected(rule).SetEquals(medical.Tags), "expanded tag selection reflects group selection");
+        AreaFilters.ToggleType(rule, "MEDICAL_TOOL");
+        Check(CategoryGroups.Count(rule, medical) == 1 && !rule.Matches(new[] { "MEDICAL_TOOL" }, "instrument", ""), "deselecting leaf creates partial parent and stops matching that leaf");
+        Check(CategoryGroups.Count(Rule.Parse(rule.Serialize()), medical) == 1, "partial selection survives save roundtrip without broadening legacy rules");
+        CategoryGroups.Toggle(rule, medical);
+        Check(CategoryGroups.Count(rule, medical) == medical.Tags.Length, "clicking partially selected parent selects all children");
+        CategoryGroups.Toggle(rule, material);
+        rule.Receive.Children.Add(Leaf("item", "special"));
+        CategoryGroups.Toggle(rule, medical);
+        Check(CategoryGroups.Count(rule, medical) == 0 && CategoryGroups.Count(rule, material) == material.Tags.Length, "clearing one group preserves other selected groups");
+        Check(rule.Matches(new string[0], "special", "", "special") && !rule.Matches(new[] { "MATERIAL" }, "excluded", "", "excluded"), "group operations preserve specific items and exclusions");
+        CategoryGroups.Toggle(rule, medical);
+        Check(!rule.Matches(new[] { "MEDICAL_TOOL" }, "excluded", "", "excluded"), "medical tools remain subject to exclusions");
+        var allTags = CategoryGroups.All.SelectMany(c => c.Tags).ToArray();
+        Check(allTags.Distinct().Count() == allTags.Length, "each grouped tag appears under exactly one parent");
+        Check(allTags.All(TypeHelper.ALL_TYPES_LIST.Contains), "all mapped child tags exist in game's tag list");
+        foreach (var category in CategoryGroups.All)
+        {
+            var area = new Rule(); CategoryGroups.Toggle(area, category);
+            foreach (string tag in category.Tags)
+                Check(area.Matches(new[] { tag }, tag, ""), "group selection accepts concrete tag " + tag);
+            var loaded = Rule.Parse(area.Serialize());
+            Check(CategoryGroups.Count(loaded, category) == category.Tags.Length, "complete selection persists for " + category.Name);
+            foreach (string tag in category.Tags) AreaFilters.ToggleType(loaded, tag);
+            Check(CategoryGroups.Count(loaded, category) == 0 && !loaded.Matches(category.Tags, "anything", ""), "clearing individual children clears group " + category.Name);
+        }
     }
     private static void Areas()
     {

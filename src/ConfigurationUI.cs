@@ -28,8 +28,6 @@ namespace SmartStash
         private static PlayerStore save;
         private static bool wasStore;
         private static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
-        private static readonly string[] MainTypes = { "HOUSEHOLD_GOOD", "FOOD", "MEDICAL", "MATERIAL", "TOOL", "WEAPON", "ARMOR", "ENERGY_CELL", "DOCUMENT" };
-        private static readonly string[] MainNames = { "日用品", "食物饮料", "药品医疗", "材料", "工具", "武器", "护甲衣物", "电池能源", "文件卡证" };
         internal static bool Picking { get { return picking; } }
         internal static bool IsOpen { get { return window != null && window.IsAlive && window.IsVisible; } }
         private static readonly Color Muted = new Color(.64f, .70f, .68f, 1f);
@@ -122,18 +120,27 @@ namespace SmartStash
             b.BeginRow(14, TextAnchor.UpperLeft);
             b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
             b.AddHeader(machine ? "允许出售的类别" : "这个区域收哪些类别？");
-            b.AddLabel("可多选 · 再点已选类别可取消"); b.Last.SetTextColor(Muted);
+            b.AddLabel("可多选 · 主类别选择整组标签 · 部分选中时点击补全"); b.Last.SetTextColor(Muted);
             b.BeginGrid(3, 160, 72, 8);
-            for (int i = 0; i < MainTypes.Length; i++) PurposeTile(b, MainTypes[i], MainNames[i]);
+            foreach (var category in CategoryGroups.All) CategoryTile(b, category);
             b.End();
             b.BeginRow(8, TextAnchor.MiddleLeft);
-            b.AddButton(moreTypes ? "收起其它类别" : "更多类别", () => { moreTypes = !moreTypes; Render(); }); ButtonStyle(b.Last, 150, 32);
+            b.AddButton(moreTypes ? "收起具体标签" : "展开具体标签", () => { moreTypes = !moreTypes; Render(); }); ButtonStyle(b.Last, 150, 32);
             b.AddButton("其它杂物", () => { AreaFilters.SetPurpose(rule, "*"); Persist(); Render(); }); ButtonStyle(b.Last, 150, 32);
             b.AddButton("清除用途", () => { rule.Input = false; rule.Output = false; if (!smoke && Storage.Fallback == entry.Key) Storage.Fallback = ""; Persist(); Render(); }); ButtonStyle(b.Last, 150, 32); b.End();
             if (moreTypes)
             {
+                foreach (var category in CategoryGroups.All)
+                {
+                    b.AddHeader(category.Name + " · " + CategoryGroups.Count(rule, category) + "/" + category.Tags.Length + " 已选");
+                    b.BeginGrid(3, 160, 46, 7);
+                    foreach (string tag in category.Tags) PurposeTile(b, tag, TypeName(tag));
+                    b.End();
+                }
+                var grouped = new HashSet<string>(CategoryGroups.All.SelectMany(c => c.Tags));
+                b.AddHeader("其它具体标签");
                 b.BeginGrid(3, 160, 46, 7);
-                foreach (string type in TypeHelper.ALL_TYPES_LIST.Concat(new[] { "PAWN_TICKET_ID" }).Distinct().Where(t => !MainTypes.Contains(t)).OrderBy(TypeName, StringComparer.Ordinal)) PurposeTile(b, type, TypeName(type));
+                foreach (string type in TypeHelper.ALL_TYPES_LIST.Concat(new[] { "PAWN_TICKET_ID" }).Distinct().Where(t => !grouped.Contains(t)).OrderBy(TypeName, StringComparer.Ordinal)) PurposeTile(b, type, TypeName(type));
                 b.End();
             }
             FilterNode receive = AreaFilters.Simple(rule.Positive);
@@ -179,14 +186,30 @@ namespace SmartStash
             b.AddToggle("此区域暂不整理", ignored, on => { if (!smoke) Storage.IgnoreArea(entry.Key, on); Render(); });
             b.AddLabel("已放对的物品保持原位；放错的会自动归类。同种物品尽量集中，空间不足则保留原处。"); b.Last.SetTextColor(Muted);
         }
+        private static void CategoryTile(CustomUIBuilder b, CategoryGroup category)
+        {
+            int count = CategoryGroups.Count(selected.Rule, category);
+            bool full = count == category.Tags.Length;
+            b.AddButton((full ? "✓ " : count > 0 ? "部分 · " : "") + category.Name + "\n" + count + "/" + category.Tags.Length + " 标签", () =>
+            {
+                CategoryGroups.Toggle(selected.Rule, category);
+                if (!smoke && Storage.Fallback == selected.Key) Storage.Fallback = "";
+                Persist(); Render();
+            });
+            SelectionStyle(b.Last, full, count > 0 && !full);
+        }
         private static void PurposeTile(CustomUIBuilder b, string type, string name)
         {
             var simple = AreaFilters.Simple(selected.Rule.Positive);
             bool on = selected.Rule.Input && simple != null && simple.Children.Any(c => c.Kind == "type" && c.Value == type);
             b.AddButton((on ? "✓  " : "") + name, () => { AreaFilters.ToggleType(selected.Rule, type); if (!smoke && Storage.Fallback == selected.Key) Storage.Fallback = ""; Persist(); Render(); });
-            if (b.Last.text != null) b.Last.text.fontSize = 22;
-            b.Last.SetTextColor(on ? Accent : new Color(.88f, .88f, .84f, 1f));
-            if (b.Last.image != null) b.Last.SetImageColor(on ? new Color(.25f, .38f, .27f, 1f) : new Color(.18f, .22f, .21f, 1f));
+            SelectionStyle(b.Last, on, false);
+        }
+        private static void SelectionStyle(CustomUIElement element, bool full, bool partial)
+        {
+            if (element.text != null) element.text.fontSize = 20;
+            element.SetTextColor(full ? Accent : partial ? new Color(.96f, .82f, .52f, 1f) : new Color(.88f, .88f, .84f, 1f));
+            if (element.image != null) element.SetImageColor(full ? new Color(.25f, .38f, .27f, 1f) : partial ? new Color(.35f, .30f, .19f, 1f) : new Color(.18f, .22f, .21f, 1f));
         }
         private static void ExclusionTypes()
         {
