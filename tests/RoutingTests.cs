@@ -40,6 +40,18 @@ internal static class RoutingTests
     {
         var medical = CategoryGroups.All.Single(c => c.Name == "药品医疗");
         var material = CategoryGroups.All.Single(c => c.Name == "材料");
+        var documents = CategoryGroups.All.Single(c => c.Name == "文档");
+        var accessCards = CategoryGroups.All.Single(c => c.Name == "门禁卡");
+        var weapons = CategoryGroups.All.Single(c => c.Name == "武器弹药");
+        var modules = CategoryGroups.All.Single(c => c.Name == "模组");
+        var documentArea = new Rule(); CategoryGroups.Toggle(documentArea, documents);
+        Check(documentArea.Matches(new[] { "DOCUMENT" }, "document", "") && !documentArea.Matches(new[] { "ACCESS_CARD" }, "card", ""), "document category does not include access cards");
+        CategoryGroups.Toggle(documentArea, accessCards); CategoryGroups.Toggle(documentArea, documents);
+        Check(documentArea.Matches(new[] { "ACCESS_CARD" }, "card", "") && !documentArea.Matches(new[] { "DOCUMENT" }, "document", ""), "access card category works independently from documents");
+        var armorArea = Rule.Parse(new Rule { Input = true, Receive = Group("any", Leaf("type", "ARMOR")) }.Serialize());
+        Check(CategoryGroups.Count(armorArea, weapons) == 1 && !armorArea.Matches(new[] { "WEAPON" }, "weapon", ""), "old armor-only area remains partial weapon category without expanding acceptance");
+        var moduleArea = new Rule(); CategoryGroups.Toggle(moduleArea, modules);
+        Check(moduleArea.Matches(new[] { "MODULE" }, "module", "") && moduleArea.Matches(new[] { "NODE" }, "node", "") && moduleArea.Matches(new[] { "PRINTER_MODULE" }, "printer", "") && !moduleArea.Matches(new[] { "MODDABLE" }, "modifiable weapon", ""), "module group includes modules and nodes without selecting every moddable object");
         var rule = new Rule { Reject = Group("any", Leaf("item", "excluded")) };
         Check(CategoryGroups.Count(rule, medical) == 0, "unassigned area has no selected medical tags");
         CategoryGroups.Toggle(rule, medical);

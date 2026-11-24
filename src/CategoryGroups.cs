@@ -18,10 +18,11 @@ namespace SmartStash
             new CategoryGroup("药品医疗", "MEDICAL", "MEDICAL_TOOL"),
             new CategoryGroup("材料", "MATERIAL", "BASIC_MATERIAL", "REFINED_MATERIAL"),
             new CategoryGroup("工具", "TOOL"),
-            new CategoryGroup("武器弹药", "WEAPON", "MELEE_WEAPON", "FIREARM", "AMMUNITION", "MUNITION", "GUN_MOD"),
-            new CategoryGroup("护甲", "ARMOR"),
+            new CategoryGroup("武器弹药", "WEAPON", "MELEE_WEAPON", "FIREARM", "AMMUNITION", "MUNITION", "GUN_MOD", "ARMOR"),
+            new CategoryGroup("模组", "MODULE", "NODE", "HYDROPONIC_MODULE", "ALARM_MODULE", "PRINTER_MODULE", "EVAPORATOR_MODULE"),
             new CategoryGroup("电池能源", "ENERGY_CELL"),
-            new CategoryGroup("文件卡证", "DOCUMENT", "ACCESS_CARD")
+            new CategoryGroup("文档", "DOCUMENT"),
+            new CategoryGroup("门禁卡", "ACCESS_CARD")
         };
         internal static HashSet<string> Selected(Rule rule)
         {
