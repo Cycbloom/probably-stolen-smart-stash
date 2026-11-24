@@ -10,7 +10,7 @@ namespace SmartStash
         internal GameInventory Grid;
         internal string Key;
         internal Rule Rule;
-        internal string Name { get { return Storage.Display(Grid, Rule); } }
+        internal string Name { get { return Grid == null ? Rule.DisplayName : Storage.Display(Grid, Rule); } }
     }
     internal static class Editor
     {
@@ -19,8 +19,8 @@ namespace SmartStash
         private static CustomUIElement status;
         private static List<InventoryEntry> entries;
         private static InventoryEntry selected;
-        private static string view = "order";
-        private static bool advanced, picking, tooltipDisabled;
+        private static string view;
+        private static bool moreTypes, picking, tooltipDisabled, smoke;
         private static FilterNode pickGroup;
         private static bool pickProtected;
         private static int pickFrame;
@@ -28,277 +28,243 @@ namespace SmartStash
         private static PlayerStore save;
         private static bool wasStore;
         private static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
+        private static readonly string[] MainTypes = { "HOUSEHOLD_GOOD", "FOOD", "MEDICAL", "MATERIAL", "TOOL", "WEAPON", "ARMOR", "ENERGY_CELL", "DOCUMENT" };
+        private static readonly string[] MainNames = { "日用品", "食物饮料", "药品医疗", "材料", "工具", "武器", "护甲衣物", "电池能源", "文件卡证" };
         internal static bool Picking { get { return picking; } }
         internal static bool IsOpen { get { return window != null && window.IsAlive && window.IsVisible; } }
+        private static readonly Color Muted = new Color(.64f, .70f, .68f, 1f);
+        private static readonly Color Accent = new Color(.72f, .90f, .72f, 1f);
+
         internal static void Open(GameInventory target)
         {
             if (!Core.Enabled || CustomUIManager.Instance == null || EmporiumEntry.Instance == null || PlayerStore.Instance == null) return;
-            if (Runner.Busy) { Notice("正在归仓或计算预览，请等待完成。"); return; }
+            if (Runner.Busy) { Notice("正在整理，请稍候。"); return; }
             Close(); Storage.Migrate(); Settings.LoadStock();
             owner = EmporiumEntry.Instance; save = PlayerStore.Instance; wasStore = Storage.InStore;
             var grids = Storage.Collect(); if (target != null && !grids.Contains(target)) grids.Add(target);
             entries = grids.Where(g => Storage.Key(g) != null).GroupBy(Storage.Key).Select(g => g.First())
                 .Select(g => new InventoryEntry { Grid = g, Key = Storage.Key(g), Rule = Storage.Read(g) }).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
             selected = entries.FirstOrDefault(e => e.Grid == target);
-            view = selected == null ? "order" : "edit";
-            var b = CustomUIManager.Window(Core.Id + ".plan", "智能归仓 · 整理方案", CustomUIManager.LAYER_OVERLAY);
+            view = selected == null ? "areas" : "area";
+            BuildWindow();
+        }
+        private static void BuildWindow()
+        {
+            var b = CustomUIManager.Instance.CreateWindow(Core.Id + ".areas", "智能归仓 · 储藏区", CustomUIManager.LAYER_OVERLAY, null, CustomUIManager.Style.Machinery);
             window = b.GetWindow();
-            b.SetSize(920, 760).Center().SetDraggable(true).SetCloseOnEscape(true).OnClose(Clear);
-            b.BeginRow(8, TextAnchor.MiddleLeft);
-            Nav(b, "取货位置", "sources"); Nav(b, "去向顺序", "order"); Nav(b, "全局保护", "protect"); Nav(b, "整批预览", "preview");
-            b.End();
-            b.BeginScrollFlexible(0).BeginColumn(8, TextAnchor.UpperLeft); host = b.CurrentContainer; b.End().End();
-            b.AddLabel("设置随当前存档保存。Tab 归仓；反引号打开此方案。", "status"); status = b.Last;
-            b.BeginRow(10, TextAnchor.MiddleCenter).AddButton("关闭", Close).End();
+            b.SetSize(900, 730).Center().SetDraggable(true).SetCloseOnEscape(true).OnClose(Clear);
+            b.BeginScrollFlexible(0).BeginColumn(10, TextAnchor.UpperLeft); host = b.CurrentContainer; b.End().End();
+            b.AddLabel("设置自动保存。反引号配置此区域 · Tab 整理全部物品", "status"); status = b.Last; status.SetTextColor(Muted);
+            b.BeginRow(10, TextAnchor.MiddleCenter);
+            b.AddButton("整理全部", () => { if (!smoke) Runner.Start(); }); ButtonStyle(b.Last, 220, 38);
+            b.AddButton("完成", Close); ButtonStyle(b.Last, 160, 38); b.End();
             b.Show(); Render();
         }
-        private static void Nav(CustomUIBuilder b, string name, string destination)
-        { b.AddButton(name, () => { if (!Runner.Busy) { StopPick(); view = destination; Render(); } }); }
         private static void Render()
         {
             if (!IsOpen || host == null) return;
             CustomUIBuilder.ClearContainer(host);
             var b = new CustomUIBuilder(CustomUIManager.Instance, window, host);
-            if (Core.LegacyRunning) b.AddWarning("原版一键归仓仍在运行：可以配置，实际归仓暂不执行。请停用原版及其伴随补丁。");
-            if (view == "sources") Sources(b);
-            else if (view == "edit" && selected != null) EditRule(b);
-            else if (view == "protect") Protection(b);
-            else if (view == "preview") PreviewPanel(b);
-            else Destinations(b);
+            if (view == "protect") Protection(b);
+            else if (view == "result") Results(b);
+            else if (view == "area" && selected != null) Area(b);
+            else Areas(b);
+            foreach (var label in host.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
+                if (label.fontSize < 16) label.fontSize = 16;
             CustomUIBuilder.RebuildLayout(host);
         }
-        private static void Persist(InventoryEntry entry)
+        private static void ButtonStyle(CustomUIElement element, float width, float height)
         {
-            if (entry == null || !IsOpen) return;
-            Storage.Save(entry.Grid, entry.Rule);
-            Storage.SaveOrder(Storage.Order());
-            if (status != null && status.IsAlive) status.SetText("已保存；更改配置后请重新计算整批预览。");
+            element.SetPreferredSize(width, height);
+            if (element.text != null) element.text.fontSize = 19;
+            element.SetTextColor(new Color(.92f, .92f, .86f, 1f));
+            if (element.image != null) element.SetImageColor(new Color(.24f, .28f, .27f, 1f));
         }
-        private static void Sources(CustomUIBuilder b)
+        private static void Persist()
         {
-            b.AddHeader("从哪些位置取货");
-            b.AddLabel("接收位置不再同时取货，已归仓的库存保持原位。新打开的物资箱会按全局设置自动加入来源。");
-            foreach (InventoryEntry e in entries)
+            if (!IsOpen || selected == null) return;
+            if (!smoke) Storage.Save(selected.Grid, selected.Rule);
+            status.SetText("已保存 · " + selected.Name + "：" + AreaFilters.Purpose(selected.Rule, TypeName));
+        }
+        private static void Areas(CustomUIBuilder b)
+        {
+            b.AddHeader("给每个区域指定一个用途");
+            b.AddLabel("选好这里放什么，按 Tab 自动归类。柜台、背包和普通收纳容器由模组自动处理。"); b.Last.SetTextColor(Muted);
+            b.BeginGrid(3, 260, 102, 10);
+            foreach (var entry in entries.Where(e => e.Rule.Input || (e.Grid != null && e.Grid.GetParentItem() != null))) AreaCard(b, entry);
+            b.End();
+            var others = entries.Where(e => !e.Rule.Input && (e.Grid == null || e.Grid.GetParentItem() == null)).ToList();
+            if (others.Count > 0)
             {
-                var entry = e;
-                b.BeginRow(8, TextAnchor.MiddleLeft);
-                b.AddToggle(entry.Name + (entry.Rule.Input ? "（接收位置）" : !Storage.Accessible(entry.Grid, false) ? "（上锁或不可访问）" : ""),
-                    entry.Rule.Output && !entry.Rule.Input, on => { entry.Rule.Output = on; Persist(entry); });
-                b.Last.SetInteractable(!entry.Rule.Input);
-                b.AddButton("配置此位置", () => { selected = entry; view = "edit"; Render(); });
-                b.End();
+                b.AddHeader("也可以把这些位置设为储藏区");
+                b.BeginGrid(3, 260, 86, 10); foreach (var entry in others) AreaCard(b, entry); b.End();
             }
+            b.BeginRow(12, TextAnchor.MiddleLeft);
+            b.AddButton("随身物品保护", () => { StopPick(); view = "protect"; Render(); });
+            b.AddButton("上次整理结果", () => { view = "result"; Render(); }); b.End();
         }
-        private static List<string> DisplayOrder()
+        private static void AreaCard(CustomUIBuilder b, InventoryEntry entry)
         {
-            List<string> order = Storage.Order();
-            foreach (var e in entries.Where(e => e.Rule.Input)) if (!order.Contains(e.Key)) order.Add(e.Key);
-            string fallback = Storage.Fallback;
-            if (order.Remove(fallback)) order.Add(fallback);
-            return order;
+            string purpose = AreaFilters.Purpose(entry.Rule, TypeName);
+            bool ignored = !smoke && Storage.IgnoredAreas().Contains(entry.Key);
+            b.AddButton(entry.Name + "\n" + (ignored ? "暂停整理" : purpose), () => { selected = entry; moreTypes = false; view = "area"; Render(); });
+            b.Last.SetTextColor(entry.Rule.Input && !ignored ? Accent : Muted);
         }
-        private static void Destinations(CustomUIBuilder b)
-        {
-            b.AddHeader("去向顺序");
-            b.AddLabel("从上到下尝试；不接收或放不下，剩余数量继续往下找。不会按物品类别暗中重新排序。");
-            List<string> order = DisplayOrder();
-            var enabled = order.Where(key =>
-            {
-                var e = entries.FirstOrDefault(x => x.Key == key);
-                Rule r = e == null ? Rule.Parse(ModHelper.GetModData(Core.Id, key, null)) : e.Rule;
-                return r != null && r.Input;
-            }).ToList();
-            foreach (string key in enabled)
-            {
-                string k = key;
-                InventoryEntry entry = entries.FirstOrDefault(e => e.Key == k);
-                bool fallback = k == Storage.Fallback;
-                b.BeginPanel(-1, -1, TextAnchor.UpperLeft, 8, 5, "route_" + Codec.Encode(k));
-                b.AddHeader((fallback ? "兜底" : (enabled.IndexOf(k) + 1).ToString()) + " · " + (entry == null ? "当前场景不可见：" + k : entry.Name));
-                if (entry != null) b.AddLabel(Summary(entry.Rule.Positive) + "；减去：" + Summary(entry.Rule.Negative) + (Vending.Machine(entry.Grid) != null ? "；按收益补货" : ""));
-                b.BeginRow(6, TextAnchor.MiddleLeft);
-                if (entry != null) b.AddButton("编辑接收规则", () => { selected = entry; view = "edit"; Render(); });
-                if (!fallback)
-                {
-                    b.AddButton("上移", () => Move(k, -1)); b.Last.SetInteractable(enabled.IndexOf(k) > 0);
-                    b.AddButton("下移", () => Move(k, 1)); b.Last.SetInteractable(enabled.IndexOf(k) < enabled.Count - 1 && enabled[enabled.IndexOf(k) + 1] != Storage.Fallback);
-                    b.AddButton("设为兜底", () => { Storage.Fallback = k; Storage.SaveOrder(DisplayOrder()); Render(); });
-                }
-                else b.AddButton("改为普通接收", () => { Storage.Fallback = ""; Render(); });
-                b.AddButton("移除此去向", () =>
-                {
-                    if (entry != null) { entry.Rule.Input = false; Persist(entry); }
-                    else { Rule r = Rule.Parse(ModHelper.GetModData(Core.Id, k, null)); if (r != null) { r.Input = false; ModHelper.SetModData(Core.Id, k, r.Serialize()); } }
-                    if (Storage.Fallback == k) Storage.Fallback = "";
-                    Storage.SaveOrder(order.Where(x => x != k).ToList()); Render();
-                });
-                b.End().End();
-            }
-            if (string.IsNullOrEmpty(Storage.Fallback)) b.AddLabel("未设置兜底：没有位置接收的物品留在原处。");
-            var choices = entries.Where(e => !e.Rule.Input).ToList();
-            if (choices.Count > 0)
-            {
-                int index = 0;
-                b.BeginRow(8, TextAnchor.MiddleLeft).AddDropdown(choices.Select(e => e.Name).ToList(), 0, v => index = v);
-                b.AddButton("添加接收位置", () =>
-                {
-                    var entry = choices[index]; entry.Rule.Input = true; entry.Rule.Output = false;
-                    entry.Rule.Receive = entry.Rule.Positive; entry.Rule.Reject = entry.Rule.Negative;
-                    if (entry.Rule.Receive.Kind == "all" && !entry.Rule.Receive.Not && entry.Rule.Receive.Children.Count == 0) entry.Rule.Receive = new FilterNode();
-                    Persist(entry); selected = entry; view = "edit"; Render();
-                }).End();
-            }
-        }
-        private static void Move(string key, int direction)
-        {
-            List<string> order = DisplayOrder();
-            var active = order.Where(k => { var e = entries.FirstOrDefault(x => x.Key == k); var r = e == null ? Rule.Parse(ModHelper.GetModData(Core.Id, k, null)) : e.Rule; return r != null && r.Input; }).ToList();
-            Storage.SaveOrder(OrderRules.Move(order, active, key, direction, Storage.Fallback)); Render();
-        }
-        private static void EditRule(CustomUIBuilder b)
+        private static void Area(CustomUIBuilder b)
         {
             InventoryEntry entry = selected;
-            Rule rule = selected.Rule;
-            b.AddHeader(selected.Name);
-            b.AddInput("位置名称", selected.Name, text => { rule.DisplayName = text.Trim(); Persist(entry); });
-            b.AddToggle("加入接收清单", rule.Input, on =>
+            Rule rule = entry.Rule;
+            b.BeginRow(10, TextAnchor.MiddleLeft).AddButton("‹ 所有储藏区", () => { StopPick(); view = "areas"; Render(); }); ButtonStyle(b.Last, 160, 34);
+            b.AddHeader(entry.Name); b.End();
+            b.AddLabel("这里存放：" + AreaFilters.Purpose(rule, TypeName)); b.Last.SetTextColor(Accent);
+            bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
+            if (machine) b.AddLabel("售货机自动按收益补货，同类达到数量上限就停止；下方可以排除不想出售的物品。");
+            b.BeginRow(14, TextAnchor.UpperLeft);
+            b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
+            b.AddHeader(machine ? "允许出售的类别" : "这个区域专门放什么？");
+            b.BeginGrid(3, 160, 72, 8);
+            for (int i = 0; i < MainTypes.Length; i++) PurposeTile(b, MainTypes[i], MainNames[i]);
+            b.End();
+            b.BeginRow(8, TextAnchor.MiddleLeft);
+            b.AddButton(moreTypes ? "收起其它类别" : "更多类别", () => { moreTypes = !moreTypes; Render(); }); ButtonStyle(b.Last, 150, 32);
+            b.AddButton("其它杂物", () => { AreaFilters.SetPurpose(rule, "*"); Persist(); Render(); }); ButtonStyle(b.Last, 150, 32);
+            b.AddButton("清除用途", () => { rule.Input = false; rule.Output = false; if (!smoke && Storage.Fallback == entry.Key) Storage.Fallback = ""; Persist(); Render(); }); ButtonStyle(b.Last, 150, 32); b.End();
+            if (moreTypes)
             {
-                if (on && !rule.Input && rule.Receive == null && rule.Types.Count == 0 && rule.Keywords.Count == 0) rule.Receive = new FilterNode();
-                rule.Input = on; if (on) rule.Output = false;
-                if (!on && Storage.Fallback == selected.Key) Storage.Fallback = "";
-                Persist(selected); Render();
-            });
-            if (!rule.Input) { b.AddLabel("此位置尚未接收物品；可在「取货位置」将它设为来源。"); return; }
-            if (rule.Receive == null) rule.Receive = rule.Positive;
-            if (rule.Reject == null) rule.Reject = rule.Negative;
-            b.AddLabel(Storage.Fallback == selected.Key ? "这是兜底位置：忽略接收范围，仍遵守本位置排除和原生限制。" : "先满足接收范围，再减去排除项。排除只限制此位置，物品仍可去后面的箱子。");
-            b.AddToggle("展开高级条件组", advanced, on => { advanced = on; Render(); });
-            if (Storage.Fallback != selected.Key)
-            {
-                b.BeginPanel(-1, -1, TextAnchor.UpperLeft, 10, 6, "receive");
-                b.AddHeader("接收范围");
-                bool all = rule.Receive.Kind == "all" && !rule.Receive.Not && rule.Receive.Children.Count == 0;
-                b.AddToggle("接收全部物品", all, on => { rule.Receive = new FilterNode { Kind = on ? "all" : "any" }; Persist(selected); Render(); });
-                if (!all) BuildGroup(b, rule.Receive, false, 0);
+                b.BeginGrid(3, 160, 46, 7);
+                foreach (string type in TypeHelper.ALL_TYPES_LIST.Concat(new[] { "PAWN_TICKET_ID" }).Distinct().Where(t => !MainTypes.Contains(t)).OrderBy(TypeName, StringComparer.Ordinal)) PurposeTile(b, type, TypeName(type));
                 b.End();
             }
-            b.BeginPanel(-1, -1, TextAnchor.UpperLeft, 10, 6, "reject").AddHeader("从范围里减去");
-            BuildGroup(b, rule.Reject, true, 0); b.End();
-        }
-        private static void BuildGroup(CustomUIBuilder b, FilterNode group, bool exclude, int depth)
-        {
-            if (!group.Group) { var old = new FilterNode { Kind = group.Kind, Value = group.Value, Not = group.Not }; group.Kind = "any"; group.Value = ""; group.Not = false; group.Children.Add(old); }
-            b.BeginRow(8, TextAnchor.MiddleLeft);
-            b.AddDropdown(new[] { "满足任一条件", "满足全部条件" }, group.Kind == "any" ? 0 : 1, v => { group.Kind = v == 0 ? "any" : "all"; Persist(selected); Render(); });
-            if (advanced) b.AddToggle("取反整个组", group.Not, on => { group.Not = on; Persist(selected); Render(); });
-            b.End();
-            foreach (FilterNode node in group.Children.ToArray())
+            FilterNode receive = AreaFilters.Simple(rule.Positive);
+            if (receive != null) rule.Receive = receive;
+            if (rule.Input && receive == null)
             {
-                FilterNode child = node;
-                b.BeginPanel(-1, -1, TextAnchor.UpperLeft, 6, 4, null);
-                b.BeginRow(8, TextAnchor.MiddleLeft);
-                if (child.Kind == "item") ItemChip(b, child.Value, () => { group.Children.Remove(child); Persist(selected); Render(); });
-                else b.AddLabel(Summary(child));
-                if (!child.Group) b.AddToggle("不满足", child.Not, on => { child.Not = on; Persist(selected); Render(); });
-                b.AddButton("移除", () => { group.Children.Remove(child); Persist(selected); Render(); }); b.End();
-                if (child.Group)
+                b.AddLabel("之前的自定义分类已原样保留。选择上面的用途即可改用简单分类。"); b.Last.SetTextColor(Muted);
+            }
+            else
+            {
+                b.AddButton(picking && !pickProtected && pickGroup == rule.Receive ? "停止点选" : "＋ 再指定几种物品放这里", () =>
                 {
-                    if (advanced) BuildGroup(b, child, exclude, depth + 1);
-                    else b.AddButton("展开此条件组", () => { advanced = true; Render(); });
-                }
-                b.End();
-            }
-            if (group.Children.Count == 0) b.AddLabel(group.Kind == "any" ? (exclude ? "没有排除项" : "尚未添加条件，暂不接收物品") : "空的全部条件组始终满足");
-            List<string> types = TypeHelper.ALL_TYPES_LIST.Concat(new[] { "PAWN_TICKET_ID" }).Distinct().OrderBy(TypeName, StringComparer.Ordinal).ToList();
-            int typeIndex = 0;
-            b.BeginRow(8, TextAnchor.MiddleLeft).AddDropdown(types.Select(TypeName).ToList(), 0, v => typeIndex = v);
-            b.AddButton(exclude ? "减去此类别" : "加入此类别", () => AddNode(group, new FilterNode { Kind = "type", Value = types[typeIndex] })).End();
-            b.AddButton(picking && pickGroup == group ? "停止点选" : (exclude ? "减去具体物品（点选）" : "加入具体物品（点选）"), () => TogglePick(group, false));
-            string words = "";
-            b.AddInput("名称关键词（模糊匹配，可用逗号分隔）", "", text => words = text, null, text => words = text);
-            b.BeginRow(8, TextAnchor.MiddleLeft);
-            b.AddButton("加入名称关键词", () => { foreach (string word in Rule.Split(words)) AddNode(group, new FilterNode { Kind = "name", Value = word }, false); Persist(selected); Render(); });
-            if (advanced)
-            {
-                b.AddButton("加入全文关键词", () => { foreach (string word in Rule.Split(words)) AddNode(group, new FilterNode { Kind = "text", Value = word }, false); Persist(selected); Render(); });
-                if (depth < 8) b.AddButton("添加子条件组", () => AddNode(group, new FilterNode()));
+                    if (rule.Receive == null || AreaFilters.Simple(rule.Receive) == null) rule.Receive = new FilterNode();
+                    else rule.Receive = AreaFilters.Simple(rule.Receive);
+                    rule.Receive.Kind = "any";
+                    rule.Input = true; rule.Output = false; TogglePick(rule.Receive, false);
+                });
+                ButtonStyle(b.Last, 440, 34);
+                if (receive != null) ItemList(b, receive, rule.Receive, false);
             }
             b.End();
-        }
-        private static void AddNode(FilterNode group, FilterNode child, bool refresh = true)
-        {
-            if (!group.Children.Any(c => c.Serialize() == child.Serialize()))
+            b.BeginPanel(270, -1, TextAnchor.UpperLeft, 12, 10, "exclude");
+            b.AddHeader("这些物品不要放进来");
+            b.AddLabel("例如：收日用品，但不收电池。这里只排除此区域，不影响其它储藏区。"); b.Last.SetTextColor(Muted);
+            FilterNode reject = AreaFilters.Simple(rule.Negative);
+            if (reject != null && reject.Kind == "all" && reject.Children.Count == 0) reject = null;
+            if (reject == null)
             {
-                group.Children.Add(child);
-                if (Rule.Parse(selected.Rule.Serialize()) == null) { group.Children.Remove(child); Notice("条件过多或过深，请简化当前规则。"); return; }
+                b.AddLabel("自定义排除已保留；当前不会改写这些设置。");
+                b.AddButton("改用点选排除", () => { rule.Reject = new FilterNode(); Persist(); Render(); });
             }
-            if (refresh) { Persist(selected); Render(); }
+            else
+            {
+                rule.Reject = reject;
+                b.AddButton(picking && pickGroup == rule.Reject ? "停止点选" : "＋ 点选要排除的物品", () => TogglePick(rule.Reject, false));
+                ButtonStyle(b.Last, 230, 36);
+                ItemList(b, reject, rule.Reject, true);
+                b.AddButton("按类别排除…", () => { view = "exclude-types"; ExclusionTypes(); });
+                ButtonStyle(b.Last, 230, 32);
+            }
+            b.End().End();
+            bool ignored = !smoke && Storage.IgnoredAreas().Contains(entry.Key);
+            b.AddToggle("此区域暂不整理", ignored, on => { if (!smoke) Storage.IgnoreArea(entry.Key, on); Render(); });
+            b.AddLabel("已放对的物品保持原位；放错的会自动归类。同种物品尽量集中，空间不足则保留原处。"); b.Last.SetTextColor(Muted);
         }
-        private static string Summary(FilterNode node)
+        private static void PurposeTile(CustomUIBuilder b, string type, string name)
         {
-            string text;
-            if (node.Group)
-                text = node.Children.Count == 0 ? (node.Kind == "all" ? "全部物品" : "无") :
-                    (node.Kind == "all" ? "全部满足（" : "任一满足（") + string.Join("；", node.Children.Select(Summary).ToArray()) + "）";
-            else text = (node.Kind == "type" ? "类别：" + TypeName(node.Value) : node.Kind == "item" ? "物品：" + Storage.ItemLabel(node.Value) :
-                node.Kind == "name" ? "名称包含：" + node.Value : "全文包含：" + node.Value);
-            return node.Not ? "不满足［" + text + "］" : text;
+            var simple = AreaFilters.Simple(selected.Rule.Positive);
+            bool on = selected.Rule.Input && simple != null && simple.Children.Any(c => c.Kind == "type" && c.Value == type);
+            b.AddButton((on ? "✓  " : "") + name, () => { AreaFilters.SetPurpose(selected.Rule, type); if (!smoke && Storage.Fallback == selected.Key) Storage.Fallback = ""; Persist(); Render(); });
+            if (b.Last.text != null) b.Last.text.fontSize = 22;
+            b.Last.SetTextColor(on ? Accent : new Color(.88f, .88f, .84f, 1f));
+            if (b.Last.image != null) b.Last.SetImageColor(on ? new Color(.25f, .38f, .27f, 1f) : new Color(.18f, .22f, .21f, 1f));
+        }
+        private static void ExclusionTypes()
+        {
+            if (!IsOpen) return;
+            CustomUIBuilder.ClearContainer(host); var b = new CustomUIBuilder(CustomUIManager.Instance, window, host);
+            b.AddButton("‹ 返回区域设置", () => { view = "area"; Render(); });
+            b.AddHeader("不接收这些类别");
+            b.BeginGrid(4, 190, 38, 6);
+            foreach (string type in TypeHelper.ALL_TYPES_LIST.Concat(new[] { "PAWN_TICKET_ID" }).Distinct().OrderBy(TypeName, StringComparer.Ordinal))
+            {
+                string t = type; var group = selected.Rule.Reject;
+                bool on = group.Children.Any(c => c.Kind == "type" && c.Value == t);
+                b.AddToggle(TypeName(t), on, v =>
+                {
+                    group.Children.RemoveAll(c => c.Kind == "type" && c.Value == t);
+                    if (v) group.Children.Add(new FilterNode { Kind = "type", Value = t }); Persist();
+                });
+            }
+            b.End(); CustomUIBuilder.RebuildLayout(host);
+        }
+        private static void ItemList(CustomUIBuilder b, FilterNode simple, FilterNode ownerNode, bool exclude)
+        {
+            var leaves = simple.Children.Where(c => c.Kind != "type" || exclude).ToList();
+            if (leaves.Count == 0) { if (exclude) b.AddLabel("还没有排除物品"); return; }
+            b.BeginGrid(exclude ? 1 : 2, exclude ? 210 : 230, 114, 7);
+            foreach (var node in leaves)
+            {
+                FilterNode leaf = node;
+                string text = leaf.Kind == "item" ? ItemName(leaf.Value) : leaf.Kind == "type" ? TypeName(leaf.Value) : "名称含「" + leaf.Value + "」";
+                Action remove = () =>
+                {
+                    FilterNode root = exclude ? selected.Rule.Reject : selected.Rule.Receive;
+                    root.Children.RemoveAll(c => c.Serialize() == leaf.Serialize()); Persist(); Render();
+                };
+                Sprite icon = leaf.Kind == "item" ? Icon(leaf.Value) : null;
+                if (icon != null) MachineStorageCoordinator.AddChip(b, icon, text, "点击移除", remove);
+                else b.AddButton(text + "\n× 点击移除", remove);
+            }
+            b.End();
         }
         private static string TypeName(string type)
-        { if (type == "PAWN_TICKET_ID") return "典当中"; string name = TypeHelper.GetTypeDisplayName(type); return string.IsNullOrEmpty(name) || name.StartsWith("type_", StringComparison.Ordinal) ? type : name; }
-        private static void ItemChip(CustomUIBuilder b, string id, Action remove)
+        { if (type == "PAWN_TICKET_ID") return "典当中"; string n = TypeHelper.GetTypeDisplayName(type); return string.IsNullOrEmpty(n) || n.StartsWith("type_", StringComparison.Ordinal) ? type : n; }
+        private static string ItemName(string id) { return smoke ? (id == "battery" ? "电池" : "胶带") : Storage.ItemLabel(id); }
+        private static Sprite Icon(string id)
         {
-            Sprite icon;
-            if (!icons.TryGetValue(id, out icon))
-            {
-                GameItem item = owner.GetAllItems().FirstOrDefault(i => i.identifier == id);
-                if (item != null)
-                {
-                    if (item.useSpriteFromMod)
-                    {
-                        foreach (var mod in ModLoader.Mods) if (mod.Sprites != null && mod.Sprites.TryGetValue(item.spritePath, out icon) && icon != null) break;
-                    }
-                    else icon = RenderHandler.LoadFromAtlas(item.spriteAtlasPath, item.spritePath);
-                    if (icon != null) icons[id] = icon;
-                }
-            }
-            if (icon == null) b.AddLabel("物品：" + Storage.ItemLabel(id));
-            else MachineStorageCoordinator.AddChip(b, icon, Storage.ItemLabel(id), "点击移除本条件", remove);
+            Sprite icon; if (icons.TryGetValue(id, out icon)) return icon;
+            if (owner == null) return null;
+            GameItem item = owner.GetAllItems().FirstOrDefault(i => i.identifier == id);
+            if (item == null) return null;
+            if (item.useSpriteFromMod)
+            { foreach (var mod in ModLoader.Mods) if (mod.Sprites != null && mod.Sprites.TryGetValue(item.spritePath, out icon) && icon != null) break; }
+            else icon = RenderHandler.LoadFromAtlas(item.spriteAtlasPath, item.spritePath);
+            if (icon != null) icons[id] = icon; return icon;
         }
         private static void Protection(CustomUIBuilder b)
         {
-            b.AddHeader("不参与整理的物品");
-            b.AddLabel("这里保护的是整个物品种类；只想保护某一件，请用游戏的固定标记。局部排除请到对应去向编辑。");
-            b.AddButton(picking && pickProtected ? "停止点选" : "点选物品加入全局保护", () => TogglePick(null, true));
+            b.AddButton("‹ 所有储藏区", () => { StopPick(); view = "areas"; Render(); });
+            b.AddHeader("随身物品不要自动收走");
+            b.AddLabel("点选要随身保留的物品种类；只保留某一件时，也可以直接用游戏的固定标记。");
+            b.AddButton(picking ? "停止点选" : "＋ 点选随身物品", () => TogglePick(null, true));
+            if (smoke) return;
             foreach (string id in Storage.ProtectedIds())
             {
-                string itemId = id;
-                b.BeginRow(8, TextAnchor.MiddleLeft).AddLabel(Storage.ItemLabel(id));
-                b.AddButton("移除保护", () => { var list = Storage.ProtectedIds(); list.Remove(itemId); Storage.SaveProtected(list); Render(); }).End();
+                string key = id;
+                b.AddButton(ItemName(id) + " × 移除", () => { var list = Storage.ProtectedIds(); list.Remove(key); Storage.SaveProtected(list); Render(); });
             }
         }
-        private static void PreviewPanel(CustomUIBuilder b)
+        private static void Results(CustomUIBuilder b)
         {
-            b.AddHeader("整批归仓预览");
-            b.AddLabel("按当前去向顺序共同计算空间和补货库存；不会实际搬动物品。更改库存或规则后需重新计算。");
-            b.AddButton(Runner.Busy ? "正在计算…" : "重新计算这一批", () => { StopPick(); Runner.Preview(); Render(); }); b.Last.SetInteractable(!Runner.Busy);
-            RouteReport r = Runner.Report;
-            if (r == null || r.Scene != owner || r.Save != save) return;
-            if (r.Preview && (r.Revision != Storage.Revision || !r.Options.Same(Settings.StockSnapshot()))) { b.AddWarning("方案或补货参数已修改，上次预览已过期。请重新计算。"); return; }
-            b.AddLabel(r.Summary);
-            if (!r.Complete) return;
-            foreach (RouteItem item in r.Items)
-            {
-                RouteItem row = item;
-                b.BeginPanel(-1, -1, TextAnchor.UpperLeft, 8, 4, null).AddHeader(row.Facts.Name + " ×" + row.Units);
-                foreach (var receipt in r.Receipts.Where(x => x.Item == row))
-                    b.AddLabel((receipt.Target == null ? "保留" : receipt.Target.Name) + "：" + receipt.Reason + (receipt.Moved > 0 ? " ×" + receipt.Moved : ""));
-                b.End();
-            }
+            b.AddButton("‹ 所有储藏区", () => { view = "areas"; Render(); }); b.AddHeader("上次整理结果");
+            var report = Runner.Report;
+            if (report == null || !report.Complete) { b.AddLabel("按 Tab 整理后，这里会显示结果。"); return; }
+            b.AddLabel(report.Summary);
+            foreach (var group in report.Receipts.Where(r => r.Moved > 0).GroupBy(r => r.Target.Name))
+                b.AddLabel(group.Key + "：归入 " + group.Sum(r => r.Moved) + " 件");
         }
-        internal static void ReportChanged() { if (IsOpen && view == "preview") Render(); }
         private static void TogglePick(FilterNode group, bool protection)
         {
+            if (smoke) return;
             if (picking) { StopPick(); Render(); return; }
             picking = true; pickProtected = protection; pickGroup = group; pickFrame = Time.frameCount;
             window.closeOnEscape = false;
@@ -313,27 +279,36 @@ namespace SmartStash
         }
         internal static void Tick()
         {
-            if (window == null) return;
+            if (window == null || smoke) return;
             if (!IsOpen || owner != EmporiumEntry.Instance || save != PlayerStore.Instance || wasStore != Storage.InStore) { Close(); return; }
             if (!picking) return;
             if (Input.GetKeyDown(KeyCode.Escape) || KeyBindHelper.GetKeyDown("secondary_click")) { StopPick(); Render(); return; }
             if (ItemTooltipHandler.current != null) ItemTooltipHandler.current.Disable();
             if (Time.frameCount <= pickFrame || (StoreUIManager.Instance != null && StoreUIManager.Instance.hoveringStoreUI)) return;
-            GameItem hit = RenderHandler.RaycastElement<GameItem>(Input.mousePosition, null);
+            var hit = RenderHandler.RaycastElement<GameItem>(Input.mousePosition, null);
             bool valid = hit != null && GeneralHelper.IsItemEffectivelyOwned(hit) && (hit.contentWindow == null || !hit.contentWindow.isLocked);
-            status.SetText(valid ? "点击加入：" + hit.GetDisplayName(false) : "左键点选自己的物品，右键或 Escape 结束。");
+            status.SetText(valid ? "左键选择「" + hit.GetDisplayName(false) + "」 · 右键结束" : "把窗口拖到一边，左键选择物品；右键结束。");
             if (!valid || !Input.GetMouseButtonDown(0)) return;
             Storage.RememberItem(hit);
-            if (pickProtected) { var list = Storage.ProtectedIds(); if (!list.Contains(hit.identifier)) list.Add(hit.identifier); Storage.SaveProtected(list); Render(); }
-            else if (pickGroup != null) AddNode(pickGroup, new FilterNode { Kind = "item", Value = hit.identifier });
+            if (pickProtected) { var list = Storage.ProtectedIds(); if (!list.Contains(hit.identifier)) list.Add(hit.identifier); Storage.SaveProtected(list); }
+            else if (pickGroup != null && !pickGroup.Children.Any(c => c.Kind == "item" && c.Value == hit.identifier))
+            { pickGroup.Children.Add(new FilterNode { Kind = "item", Value = hit.identifier }); Persist(); }
+            Render();
         }
+        internal static void ReportChanged() { if (IsOpen && view == "result") Render(); }
         internal static void Close() { StopPick(); var old = window; Clear(); if (old != null && old.IsAlive) old.Close(); }
-        private static void Clear() { StopPick(); window = null; host = null; status = null; entries = null; selected = null; owner = null; save = null; icons.Clear(); }
+        private static void Clear() { StopPick(); window = null; host = null; status = null; entries = null; selected = null; owner = null; save = null; smoke = false; icons.Clear(); }
         internal static void Notice(string text)
+        { Core.Warn(text); if (CustomUIManager.Instance != null) CustomUIManager.Window(Core.Id + ".notice", "智能归仓", CustomUIManager.LAYER_OVERLAY).SetSize(620, 240).Center().AddLabel(text).AddCloseButton(null, "close").Show(); }
+#if UI_SMOKE
+        internal static void SmokePreview()
         {
-            Core.Warn(text); if (CustomUIManager.Instance == null) return;
-            CustomUIManager.Window(Core.Id + ".notice", "智能归仓", CustomUIManager.LAYER_OVERLAY)
-                .SetSize(640, 260).Center().AddLabel(text).AddCloseButton(null, "close").Show();
+            if (CustomUIManager.Instance == null) return; Close(); smoke = true;
+            var rule = new Rule { Input = true, DisplayName = "日用品收纳箱" }; AreaFilters.SetPurpose(rule, "HOUSEHOLD_GOOD");
+            rule.Reject = new FilterNode { Children = new List<FilterNode> { new FilterNode { Kind = "item", Value = "battery" }, new FilterNode { Kind = "item", Value = "tape" } } };
+            selected = new InventoryEntry { Key = "smoke", Rule = rule };
+            entries = new List<InventoryEntry> { selected }; view = "area"; BuildWindow();
         }
+#endif
     }
 }

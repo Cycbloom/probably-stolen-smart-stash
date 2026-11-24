@@ -1,4 +1,4 @@
-param([switch]$Check, [switch]$Install)
+param([switch]$Check, [switch]$Install, [switch]$UiSmoke)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $managed = Join-Path $root 'Probably Stolen_Data/Managed'
@@ -10,6 +10,7 @@ $refs = 'Assembly-CSharp','0Harmony','UnityEngine','UnityEngine.CoreModule','Uni
 $arguments = '/noconfig','/nologo','/target:library','/platform:x64','/optimize+','/codepage:65001','/nostdlib+',
     "/out:$out","/r:$framework/mscorlib.dll","/r:$framework/System.dll","/r:$framework/System.Core.dll","/r:$framework/Facades/netstandard.dll"
 $arguments += @($refs | ForEach-Object { "/r:$managed/$_.dll" })
+if ($UiSmoke) { $arguments += '/define:UI_SMOKE' }
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter '*.cs' -File | Sort-Object Name | ForEach-Object FullName)
 & $compiler @arguments @sources
 if ($LASTEXITCODE -ne 0) { throw 'SmartStash compilation failed.' }

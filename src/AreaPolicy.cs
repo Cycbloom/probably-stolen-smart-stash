@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SmartStash
+{
+    internal static class AreaPolicy
+    {
+        internal static bool SafeSource(string key, bool assigned, bool storage, bool machine, bool outputOnly, bool vending, bool legacyOutput)
+        {
+            if (vending) return false;
+            if (machine) return outputOnly;
+            return key == "r:root" || key == "r:backInv" || key == "r:frontInv" || key == "r:hidden" || key == "r:afterhour" || assigned || storage || legacyOutput;
+        }
+        internal static bool Accepts(RouteItem item, RouteTarget area)
+        { return !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
+        internal static int Specificity(FilterNode node, FilterFacts facts)
+        {
+            if (!node.Matches(facts)) return -1;
+            if (node.Not) return 1;
+            if (node.Kind == "item") return 3;
+            if (!node.Group) return 2;
+            return node.Children.Count == 0 ? 0 : node.Children.Max(c => Specificity(c, facts));
+        }
+        internal static List<RouteTarget> Destinations(RouteItem item, List<RouteTarget> areas, IRouteSpace space)
+        {
+            var matches = areas.Where(a => Accepts(item, a)).ToList();
+            // A full dedicated area never spills classified goods into a miscellaneous area.
+            if (matches.Any(a => !a.Fallback)) matches = matches.Where(a => !a.Fallback).ToList();
+            return matches.OrderBy(a => a.Fallback)
+                .ThenByDescending(a => Specificity(a.Rule.Positive, item.Facts))
+                .ThenByDescending(a => space.Existing(a, item.Facts.Id) > 0)
+                .ThenBy(a => a.Key, StringComparer.Ordinal).ToList();
+        }
+        internal static bool AlreadyHome(RouteItem item, List<RouteTarget> areas)
+        {
+            var home = areas.FirstOrDefault(a => a.Key == item.SourceKey && !a.Fallback && Accepts(item, a));
+            if (home == null) return false;
+            int own = Specificity(home.Rule.Positive, item.Facts);
+            return !areas.Any(a => !a.Fallback && Accepts(item, a) && Specificity(a.Rule.Positive, item.Facts) > own);
+        }
+        internal static IEnumerable<Receipt> Sort(List<RouteItem> items, List<RouteTarget> areas, IRouteSpace space, StockOptions options)
+        {
+            // Restock from safe owned storage automatically; normal storage then keeps already sorted items.
+            foreach (var receipt in Routing.Run(items, areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
+            var stores = areas.Where(a => !a.Vending).ToList();
+            foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
+            {
+                if (AlreadyHome(item, stores))
+                {
+                    item.HoldReason = "已在对应储藏区";
+                    yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
+                }
+                foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, stores, space), space, options)) yield return receipt;
+            }
+        }
+    }
+    internal static class AreaFilters
+    {
+        internal static FilterNode Simple(FilterNode node)
+        {
+            if (!node.Not && !node.Group) return new FilterNode { Children = new List<FilterNode> { node } };
+            if (!node.Not && node.Group && node.Children.Count == 0) return node;
+            if (!node.Not && node.Kind == "any" && node.Children.All(c => !c.Not && !c.Group)) return node;
+            if (!node.Not && node.Kind == "all" && node.Children.Count == 1) return Simple(node.Children[0]);
+            return null;
+        }
+        internal static string Purpose(Rule rule, Func<string, string> typeName)
+        {
+            if (!rule.Input) return "未指定用途";
+            FilterNode node = Simple(rule.Positive);
+            if (node == null) return "自定义分类（已保留）";
+            if (rule.Positive.Kind == "all" && rule.Positive.Children.Count == 0) return "其它杂物";
+            if (node.Children.Count == 0) return "尚未选择类别";
+            var types = node.Children.Where(c => c.Kind == "type").Select(c => typeName(c.Value)).ToList();
+            int items = node.Children.Count(c => c.Kind == "item");
+            string text = string.Join("、", types.Take(3).ToArray());
+            if (items > 0) text += (text.Length > 0 ? " · " : "") + items + " 种指定物品";
+            if (node.Children.Any(c => c.Kind == "name" || c.Kind == "text")) text += (text.Length > 0 ? " · " : "") + "按关键词分类";
+            return text;
+        }
+        internal static void SetPurpose(Rule rule, string type)
+        {
+            rule.Input = true; rule.Output = false;
+            rule.Receive = type == "*" ? new FilterNode { Kind = "all" } :
+                new FilterNode { Children = new List<FilterNode> { new FilterNode { Kind = "type", Value = type } } };
+        }
+        internal static void ToggleType(Rule rule, string type)
+        {
+            var root = Simple(rule.Positive) ?? new FilterNode();
+            root.Kind = "any";
+            var child = root.Children.FirstOrDefault(c => c.Kind == "type" && c.Value == type);
+            if (child == null) root.Children.Add(new FilterNode { Kind = "type", Value = type }); else root.Children.Remove(child);
+            rule.Receive = root; rule.Input = true; rule.Output = false;
+        }
+    }
+}

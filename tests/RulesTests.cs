@@ -114,6 +114,7 @@ internal static class Tests
         Check(mod.GetReferencedAssemblies().All(a => a.Name != "OneKeyStash" && a.Name != "OneKeyStashExclude" && a.Name != "VendingRestock"), "no legacy assembly dependency");
         Check(mod.GetTypes().Count(t => typeof(IMod).IsAssignableFrom(t)) == 1, "one loader entry");
         Check(!Core.Enabled, "offline checks do not enable or touch game state");
+        Check(mod.GetType("SmartStash.Editor").GetMethod("SmokePreview", BindingFlags.NonPublic | BindingFlags.Static) == null, "release excludes menu-only UI test entry");
         var h = new Harmony("local.smart_stash.tests");
         try
         {

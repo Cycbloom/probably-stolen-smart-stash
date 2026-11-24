@@ -3,8 +3,8 @@
   <ID>local.smart_stash</ID>
   <Name>智能归仓 Smart Stash</Name>
   <Author>self</Author>
-  <ModVersion>0.2.0</ModVersion>
-  <Description>独立实现的物品归仓模组。统一配置取货位置与去向顺序，接收范围减去排除项，支持精确物品、类别、关键词、嵌套条件组和全局保护。整批预览显示物品路径、容量及未搬原因，售货机按收益和同类数量补货。Tab 归仓，反引号打开方案。兼容导入旧规则，无前置依赖。</Description>
+  <ModVersion>0.3.0</ModVersion>
+  <Description>给每个储藏区指定用途，其余自动完成。直接点选日用品、食物、药品、材料等类别，再点选不想收进来的物品。Tab 一键自动归类，反引号配置当前区域。已经放对的保持原位，同种物品尽量集中；柜台、背包及普通收纳容器自动处理，无需配置来源、路线或优先级。售货机自动按收益补货。无前置依赖。</Description>
   <GameVersions><Version>0.46D</Version></GameVersions>
   <Prerequisites/>
   <Assemblies><Assembly>SmartStash.dll</Assembly></Assemblies>

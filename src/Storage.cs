@@ -125,6 +125,18 @@ namespace SmartStash
         { return Codec.ReadList(ModHelper.GetModData(Core.Id, "protected_ids", "")); }
         internal static void SaveProtected(IEnumerable<string> ids)
         { SaveSetting("protected_ids", Codec.List(ids.Distinct())); }
+        internal static List<string> IgnoredAreas()
+        { return Codec.ReadList(ModHelper.GetModData(Core.Id, "ignored_areas", "")); }
+        internal static void IgnoreArea(string key, bool ignored)
+        { var list = IgnoredAreas(); list.Remove(key); if (ignored) list.Add(key); SaveSetting("ignored_areas", Codec.List(list)); }
+        internal static bool AutomaticSource(GameInventory grid, Rule rule)
+        {
+            string key = Key(grid);
+            var item = grid.GetParentItem();
+            bool storage = grid is GameGridInventory && item != null && (item.IsTag("LOCKED_CONTAINER_TAG") ? Settings.CrateOutput && UnlockedCrate(grid) : item.IsGameItemType("STORAGE"));
+            return AreaPolicy.SafeSource(key, rule.Input, storage,
+                item != null && item.IsGameItemType("MACHINE"), grid.IsInsertLocked() && !grid.IsRemoveLocked(), Vending.Machine(grid) != null, rule.Output);
+        }
         private static void SaveSetting(string key, string value)
         { if (ModHelper.GetModData(Core.Id, key, "") != value) { ModHelper.SetModData(Core.Id, key, value); Revision++; } }
         internal static void RememberItem(GameItem item)
@@ -146,6 +158,17 @@ namespace SmartStash
             foreach (string key in new[] { "min_score", "rel_floor", "cap_low", "cap_high" })
                 if (!ModHelper.HasModData(Core.Id, key) && ModHelper.HasModData("sdjybn.vendingrestock", key))
                     ModHelper.SetModData(Core.Id, key, ModHelper.GetModData("sdjybn.vendingrestock", key, "0"));
+            if (!ModHelper.GetModDataBool(Core.Id, "area_mode_v1", false))
+            {
+                string oldFallback = Fallback;
+                if (!string.IsNullOrEmpty(oldFallback))
+                {
+                    Rule r = Rule.Parse(ModHelper.GetModData(Core.Id, oldFallback, null));
+                    if (r != null && r.Input) { r.Receive = new FilterNode { Kind = "all" }; ModHelper.SetModData(Core.Id, oldFallback, r.Serialize()); }
+                    Fallback = "";
+                }
+                ModHelper.SetModDataBool(Core.Id, "area_mode_v1", true); Revision++;
+            }
             if (imported > 0) Core.Log("已复制 " + imported + " 个旧位置规则（含排除与且/或）；原数据保留。");
         }
         internal static bool UnlockedCrate(GameInventory grid)

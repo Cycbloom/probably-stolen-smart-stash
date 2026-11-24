@@ -34,7 +34,51 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); return checks;
+    }
+    private static void Areas()
+    {
+        Check(AreaPolicy.SafeSource("r:backInv", false, false, false, false, false, false), "counter automatic without source setup");
+        Check(AreaPolicy.SafeSource("bag", false, true, false, false, false, false), "ordinary storage automatic");
+        Check(!AreaPolicy.SafeSource("machine", true, false, true, false, false, true), "never drain active machine input even with old output flag");
+        Check(AreaPolicy.SafeSource("machine-output", false, false, true, true, false, false), "machine output can be collected automatically");
+        Check(!AreaPolicy.SafeSource("vending", true, true, false, false, true, true), "never empty vending stock");
+        Check(!AreaPolicy.SafeSource("r:showcase", false, false, false, false, false, false), "unassigned showcase is not emptied");
+        var purpose = new Rule { Reject = Group("any", Leaf("item", "battery")) };
+        AreaFilters.SetPurpose(purpose, "HOUSEHOLD_GOOD");
+        AreaFilters.SetPurpose(purpose, "MEDICAL");
+        Check(purpose.Positive.Children.Count == 1 && purpose.Positive.Children[0].Value == "MEDICAL", "purpose cards switch instead of silently adding categories");
+        Check(purpose.Negative.Matches(new FilterFacts { Id = "battery" }), "switching area purpose preserves exclusions");
+        var daily = Target("daily", Leaf("type", "HOUSEHOLD_GOOD"));
+        var material = Target("material", Leaf("type", "MATERIAL"));
+        var battery = Item("battery", 2, "MATERIAL"); battery.SourceKey = "daily";
+        var space = new Space { Free = new Dictionary<string, int> { { "daily", 5 }, { "material", 5 } } };
+        var receipts = AreaPolicy.Sort(new List<RouteItem> { battery }, new List<RouteTarget> { daily, material }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == material, "misfiled item reclassified without user configuring source");
+        var correct = Item("cleaner", 1, "HOUSEHOLD_GOOD"); correct.SourceKey = "daily";
+        receipts = AreaPolicy.Sort(new List<RouteItem> { correct }, new List<RouteTarget> { daily }, space, new StockOptions()).ToList();
+        Check(!receipts.Any(r => r.Moved > 0) && correct.HoldReason == "已在对应储藏区", "correctly filed items stay put");
+        var special = Target("battery-area", Leaf("item", "battery"));
+        battery = Item("battery", 1, "HOUSEHOLD_GOOD"); battery.SourceKey = "daily";
+        space = new Space { Free = new Dictionary<string, int> { { "daily", 5 }, { "battery-area", 5 } } };
+        receipts = AreaPolicy.Sort(new List<RouteItem> { battery }, new List<RouteTarget> { daily, special }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == special, "specific item assignment automatically wins over broad category");
+        var daily2 = Target("daily2", Leaf("type", "HOUSEHOLD_GOOD")); var loose = Item("cleaner", 1, "HOUSEHOLD_GOOD");
+        space = new Space { Free = new Dictionary<string, int> { { "daily", 2 }, { "daily2", 2 } }, Stock = new Dictionary<string, int> { { "daily2:cleaner", 2 } } };
+        receipts = AreaPolicy.Sort(new List<RouteItem> { loose }, new List<RouteTarget> { daily, daily2 }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == daily2, "matching existing stock consolidates automatically");
+        var root = Group("any", Leaf("item", "battery"));
+        Check(object.ReferenceEquals(root, AreaFilters.Simple(root)), "rendering simple filters preserves live picker group identity");
+        var rejectAll = Group("all");
+        Check(AreaFilters.Simple(rejectAll).Kind == "all", "opening simple UI never erases reject-all legacy rule");
+        var misc = Target("misc"); misc.Fallback = true;
+        var full = Item("cleaner", 1, "HOUSEHOLD_GOOD");
+        space = new Space { Free = new Dictionary<string, int> { { "daily", 0 }, { "misc", 10 } } };
+        receipts = AreaPolicy.Sort(new List<RouteItem> { full }, new List<RouteTarget> { daily, misc }, space, new StockOptions()).ToList();
+        Check(!receipts.Any(r => r.Moved > 0) && full.Remaining == 1, "full dedicated storage does not mix classified items into miscellaneous storage");
+        var unknown = Item("unknown", 1, "UNKNOWN");
+        receipts = AreaPolicy.Sort(new List<RouteItem> { unknown }, new List<RouteTarget> { daily, misc }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == misc, "miscellaneous only handles items with no matching dedicated area");
     }
     private static void Ordering()
     {
@@ -109,7 +153,7 @@ internal static class RoutingTests
         Check(!receipts.Any(x => x.Moved > 0) && already.HoldReason == "已归位", "already placed item cannot drain to fallback");
         var retained = Item("retained", 2);
         receipts = Run(new List<RouteItem> { retained }, new List<RouteTarget> { a }, new Space { Free = new Dictionary<string, int> { { "a", 0 } } });
-        Check(retained.Remaining == 2 && receipts.Last().Reason.Contains("留在来源"), "no capacity retains remainder with explanation");
+        Check(retained.Remaining == 2 && receipts.Last().Reason.Contains("留在原处"), "no capacity retains remainder with explanation");
         var vending = Target("vending"); vending.Vending = true;
         var cheap = Item("cheap", 1); cheap.Price = 15;
         var good = Item("good", 4); good.Price = 21; good.SourceKey = "second-source";

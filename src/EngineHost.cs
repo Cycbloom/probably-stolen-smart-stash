@@ -35,7 +35,7 @@ namespace SmartStash
             if (Report != null && !Report.Complete) Report.Summary = "任务已取消；请重新预览。";
         }
         internal static void Clear() { Cancel(); Report = null; }
-        internal static void Start() { Begin(false); }
+        internal static void Start() { if (!Busy) { Editor.Close(); Begin(false); } }
         internal static void Preview() { Begin(true); }
         private static void Begin(bool preview)
         {
@@ -58,7 +58,7 @@ namespace SmartStash
                 {
                     work.Dispose(); work = null; Report.Complete = true;
                     int left = Report.Items.Sum(i => i.Remaining);
-                    Report.Summary = (Report.Preview ? "预计归仓 " : "实际归仓 ") + Report.Moved + " 件；留在来源 " + left + " 件。" +
+                    Report.Summary = (Report.Preview ? "预计归类 " : "已归类 ") + Report.Moved + " 件；其余 " + left + " 件保持原位。" +
                         (Report.Approximate ? " 部分特殊位置无法精确模拟，已在路径标注。" : "");
                     LastSummary = Report.Summary; if (!Report.Preview) Core.Log(LastSummary);
                     Editor.ReportChanged(); return;
@@ -73,16 +73,17 @@ namespace SmartStash
             var grids = Storage.Collect().Where(g => Storage.Key(g) != null).OrderBy(Storage.Key, StringComparer.Ordinal).ToList();
             var rules = new Dictionary<GameInventory, Rule>();
             foreach (var grid in grids) { rules[grid] = Storage.Read(grid); yield return null; }
-            List<string> order = Storage.Order();
-            // Keep a stable position for newly discovered configured targets.
-            foreach (var grid in grids.Where(g => rules[g].Input)) if (!order.Contains(Storage.Key(grid))) order.Add(Storage.Key(grid));
-            if (!report.Preview) Storage.SaveOrder(order);
-            var targets = grids.Where(g => rules[g].Input).Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]),
-                Rule = Rule.Parse(rules[g].Serialize()), Fallback = Storage.Fallback == Storage.Key(g),
-                Vending = Vending.Machine(g) != null, Native = g }).OrderBy(t => order.IndexOf(t.Key)).ToList();
-            var sources = grids.Where(g => rules[g].Output && !rules[g].Input).ToList();
-            var parents = new HashSet<GameItem>();
-            foreach (var grid in grids.Where(g => rules[g].Input || rules[g].Output))
+            var ignored = Storage.IgnoredAreas();
+            var ignoredBodies = new HashSet<GameItem>(grids.Where(g => ignored.Contains(Storage.Key(g))).Select(g => g.GetParentItem()).Where(i => i != null));
+            grids = grids.Where(g => !ignored.Contains(Storage.Key(g)) && !ignored.Any(k =>
+                grids.Any(parent => Storage.Key(parent) == k && GraphUtils.FindParentEquals(g, parent)))).ToList();
+            var targets = grids.Where(g => rules[g].Input || (report.Options.Enabled && Vending.Machine(g) != null))
+                .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = Rule.Parse(rules[g].Serialize()),
+                    Fallback = rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
+                    Vending = Vending.Machine(g) != null, Native = g }).ToList();
+            var sources = grids.Where(g => Storage.AutomaticSource(g, rules[g])).ToList();
+            var parents = new HashSet<GameItem>(ignoredBodies);
+            foreach (var grid in sources.Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())
             {
                 GameItem p = grid.GetParentItem(); int depth = 0;
                 while (p != null && depth++ < 64) { parents.Add(p); p = p.parentInventory == null ? null : p.parentInventory.GetParentItem(); }
@@ -108,7 +109,7 @@ namespace SmartStash
                 }
             StockOptions options = report.Options;
             IRouteSpace space = report.Preview ? (IRouteSpace)new PreviewSpace(report) : new LiveSpace();
-            foreach (Receipt receipt in Routing.Run(report.Items, targets, space, options)) yield return receipt;
+            foreach (Receipt receipt in AreaPolicy.Sort(report.Items, targets, space, options)) yield return receipt;
         }
     }
     internal sealed class LiveSpace : IRouteSpace

@@ -66,11 +66,11 @@ namespace SmartStash
     internal static class Routing
     {
         // Both preview and real execution use exactly this ordering, matching and policy engine.
-        internal static IEnumerable<Receipt> Run(List<RouteItem> items, List<RouteTarget> targets, IRouteSpace space, StockOptions options)
+        internal static IEnumerable<Receipt> Run(List<RouteItem> items, List<RouteTarget> targets, IRouteSpace space, StockOptions options, bool finalize = true)
         {
             foreach (RouteItem item in items)
                 if (!string.IsNullOrEmpty(item.HoldReason)) yield return new Receipt { Item = item, Reason = item.HoldReason };
-            foreach (RouteTarget target in targets.Where(t => !t.Fallback).Concat(targets.Where(t => t.Fallback).Take(1)))
+            foreach (RouteTarget target in targets.Where(t => !t.Fallback).Concat(targets.Where(t => t.Fallback)))
             {
                 var candidates = new List<RouteItem>();
                 foreach (RouteItem item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
@@ -121,8 +121,9 @@ namespace SmartStash
                     yield return new Receipt { Item = item, Target = target, Reason = c.Cap > 0 && c.Existing >= c.Cap ? "同类补货已达上限" : "低于补货收益下界" };
                 }
             }
-            foreach (RouteItem item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
-                yield return new Receipt { Item = item, Reason = "剩余 " + item.Remaining + " 件留在来源位置" };
+            if (finalize)
+                foreach (RouteItem item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
+                    yield return new Receipt { Item = item, Reason = "剩余 " + item.Remaining + " 件留在原处" };
         }
     }
 }
