@@ -81,7 +81,7 @@ namespace SmartStash
                 .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = EffectiveRule(g, rules[g]),
                     Fallback = !Fridge.Smart(g) && Vending.Machine(g) == null && rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
                     Cold = Fridge.Smart(g) ? Fridge.Zone(g) : ColdZone.None,
-                    Vending = Vending.Machine(g) != null, Stock = Vending.Machine(g) != null ? Storage.StockFor(g, report.Options) : null, Native = g }).ToList();
+                    Vending = Vending.Machine(g) != null, Native = g }).ToList();
             var sources = grids.Where(g => Storage.AutomaticSource(g, rules[g])).ToList();
             var parents = new HashSet<GameItem>(ignoredBodies);
             foreach (var grid in sources.Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())

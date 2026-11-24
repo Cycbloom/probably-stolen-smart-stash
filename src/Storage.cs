@@ -138,10 +138,6 @@ namespace SmartStash
             return AreaPolicy.SafeSource(key, rule.Input, storage,
                 item != null && item.IsGameItemType("MACHINE"), grid.IsInsertLocked() && !grid.IsRemoveLocked(), Vending.Machine(grid) != null, rule.Output);
         }
-        internal static StockOptions StockFor(GameInventory grid, StockOptions defaults)
-        { return StockOptions.Parse(ModHelper.GetModData(Core.Id, "stock:" + Key(grid), ""), defaults); }
-        internal static void SaveStock(GameInventory grid, StockOptions options)
-        { SaveSetting("stock:" + Key(grid), options.Serialize()); }
         internal static void SaveSetting(string key, string value)
         { if (ModHelper.GetModData(Core.Id, key, "") != value) { ModHelper.SetModData(Core.Id, key, value); Revision++; } }
         internal static void RememberItem(GameItem item)

@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.4.0 已启用；冰箱分区增值归仓与售货机专用配置。");
+            Log("v0.4.1 已启用；冰箱分区增值归仓与统一售货机补货设置。");
         }
         public void OnDisable()
         {
@@ -103,8 +103,21 @@ namespace SmartStash
         {
             ModHelper.AddGameOptionSlider(Core.Id, "stock", key, () => label, get, v =>
             {
-                v = Mathf.Clamp(v, 0, max); set(v); ModHelper.SetModDataFloat(Core.Id, key, v);
+                v = Mathf.Clamp(v, 0, max); set(v); SaveStock(StockSnapshot());
             }, 0, max, whole, () => "边际分 = 售价 × 类别系数 × 0.5^机内同类件数。低系数 ≤0.5 默认1件，高系数默认2件；含机内已有库存。相对下界与绝对下界取较大值。随存档保存。");
+        }
+        internal static void SaveStock(StockOptions options)
+        {
+            Minimum = Mathf.Clamp((float)options.Minimum, 0, 500);
+            Relative = Mathf.Clamp((float)options.Relative, 0, 100);
+            LowCap = Mathf.Clamp(options.LowCap, 0, 9); HighCap = Mathf.Clamp(options.HighCap, 0, 9);
+            SaveStockValue("min_score", Minimum); SaveStockValue("rel_floor", Relative);
+            SaveStockValue("cap_low", LowCap); SaveStockValue("cap_high", HighCap);
+        }
+        private static void SaveStockValue(string key, float value)
+        {
+            if (ModHelper.GetModDataFloat(Core.Id, key, float.NaN) == value) return;
+            ModHelper.SetModDataFloat(Core.Id, key, value); Storage.Revision++;
         }
         internal static void LoadStock()
         {

@@ -76,18 +76,14 @@ internal static class RoutingTests
         chill.Rule.Reject = Group("any"); space.Free["chill"] = 0;
         receipts = AreaPolicy.Sort(new List<RouteItem> { drink }, new List<RouteTarget> { chill, food }, space, options).ToList();
         Check(receipts.Single(r => r.Moved > 0).Target == food, "full fridge leaves appropriate ordinary storage available");
-        var defaults = new StockOptions { Enabled = true, LowCap = 1, HighCap = 2, Relative = 20 };
-        var saved = new StockOptions { LowCap = 3, HighCap = 4, Minimum = 12, Relative = 35 };
-        var loaded = StockOptions.Parse(saved.Serialize(), defaults);
-        Check(loaded.Enabled && loaded.LowCap == 3 && loaded.HighCap == 4 && loaded.Minimum == 12 && loaded.Relative == 35, "per-machine settings roundtrip without overriding global enable switch");
-        loaded.HighCap = 8;
-        Check(defaults.HighCap == 2, "editing machine settings never changes shared defaults");
-        Check(StockOptions.Parse("v1~NaN~2~3~4", defaults).HighCap == 2, "invalid per-machine settings fall back safely");
-        var v1 = Target("v1"); v1.Vending = true; v1.Stock = new StockOptions { Enabled = true, HighCap = 1 };
-        var v2 = Target("v2"); v2.Vending = true; v2.Stock = new StockOptions { Enabled = true, HighCap = 3 };
-        var stockItem = Item("sale", 8); space = new Space { Free = new Dictionary<string, int> { { "v1", 10 }, { "v2", 10 } } };
-        receipts = AreaPolicy.Sort(new List<RouteItem> { stockItem }, new List<RouteTarget> { v1, v2 }, space, defaults).ToList();
-        Check(receipts.Where(r => r.Target == v1).Sum(r => r.Moved) == 1 && receipts.Where(r => r.Target == v2).Sum(r => r.Moved) == 3, "different vending machines enforce their own caps in same run");
+        var shared = new StockOptions { Enabled = true, LowCap = 1, HighCap = 3 };
+        var stockItem = Item("sale", 8); space = new Space { Free = new Dictionary<string, int> { { "vending", 10 } }, Stock = new Dictionary<string, int> { { "vending:sale", 1 } } };
+        receipts = AreaPolicy.Sort(new List<RouteItem> { stockItem }, new List<RouteTarget> { vending }, space, shared).ToList();
+        Check(receipts.Sum(r => r.Moved) == 2, "vending uses single shared cap including existing stock");
+        shared.HighCap = 1; stockItem = Item("sale", 8);
+        space = new Space { Free = new Dictionary<string, int> { { "vending", 10 } } };
+        receipts = AreaPolicy.Sort(new List<RouteItem> { stockItem }, new List<RouteTarget> { vending }, space, shared).ToList();
+        Check(receipts.Sum(r => r.Moved) == 1, "changing shared configuration applies on next vending run");
     }
     private static void Categories()
     {

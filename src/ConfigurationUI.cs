@@ -225,20 +225,20 @@ namespace SmartStash
         private static void VendingOptions(CustomUIBuilder b)
         {
             b.AddHeader("售货机 · 收益优先补货");
-            b.AddLabel(Settings.VendingEnabled ? "自动比较所有可整理库存；同种达到上限就停止，不清空机内存货。设置仅影响这台售货机。" : "售货机自动补货总开关已关闭，可在游戏模组设置中开启。");
-            var stock = Storage.StockFor(selected.Grid, Settings.StockSnapshot());
-            StockSlider(b, "低成交率物品每种上限（0=不限）", stock.LowCap, 9, v => stock.LowCap = v, stock);
-            StockSlider(b, "高成交率物品每种上限（0=不限）", stock.HighCap, 9, v => stock.HighCap = v, stock);
-            StockSlider(b, "最低补货分数（0=不限制）", (int)stock.Minimum, 500, v => stock.Minimum = v, stock);
-            StockSlider(b, "相对最佳候选下界 %（0=不限制）", (int)stock.Relative, 100, v => stock.Relative = v, stock);
+            b.AddLabel(Settings.VendingEnabled ? "售货机使用一套专用补货设置，与游戏模组设置中的参数同步。同种达到上限就停止，不清空机内存货。" : "售货机自动补货开关已关闭，可在游戏模组设置中开启。");
+            var stock = Settings.StockSnapshot();
+            StockSlider(b, "低成交率物品每种上限（0=不限）", stock.LowCap, 9, (s, v) => s.LowCap = v);
+            StockSlider(b, "高成交率物品每种上限（0=不限）", stock.HighCap, 9, (s, v) => s.HighCap = v);
+            StockSlider(b, "最低补货分数（0=不限制）", (int)stock.Minimum, 500, (s, v) => s.Minimum = v);
+            StockSlider(b, "相对最佳候选下界 %（0=不限制）", (int)stock.Relative, 100, (s, v) => s.Relative = v);
         }
-        private static void StockSlider(CustomUIBuilder b, string name, int value, int max, Action<int> update, StockOptions stock)
+        private static void StockSlider(CustomUIBuilder b, string name, int value, int max, Action<StockOptions, int> update)
         {
             b.AddLabel(name + "：" + value); var label = b.Last;
             b.AddSlider(0, max, value, v =>
             {
-                int number = Mathf.RoundToInt(v); update(number); Storage.SaveStock(selected.Grid, stock);
-                label.SetText(name + "：" + number); status.SetText("已保存 · 此售货机补货设置");
+                int number = Mathf.RoundToInt(v); var stock = Settings.StockSnapshot(); update(stock, number); Settings.SaveStock(stock);
+                label.SetText(name + "：" + number); status.SetText("已保存 · 售货机补货设置");
             }, true); b.Last.SetPreferredSize(460, 28);
         }
         private static void CategoryTile(CustomUIBuilder b, CategoryGroup category)
