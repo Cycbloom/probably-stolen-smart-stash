@@ -21,6 +21,7 @@ namespace SmartStash
         internal PlayerStore Save;
         internal bool InStore;
         internal int Revision;
+        internal int SourceCount, TargetCount;
         internal StockOptions Options;
     }
     internal static class Runner
@@ -58,7 +59,9 @@ namespace SmartStash
                 {
                     work.Dispose(); work = null; Report.Complete = true;
                     int left = Report.Items.Sum(i => i.Remaining);
-                    Report.Summary = (Report.Preview ? "预计归类 " : "已归类 ") + Report.Moved + " 件；其余 " + left + " 件保持原位。" +
+                    Report.Summary = Report.SourceCount == 0 ? "没有允许拿出的可用位置。按反引号打开设置，分别选择允许放入、允许拿出。" :
+                        Report.TargetCount == 0 ? "没有允许放入且已指定用途的可用位置，物品保持原位。" :
+                        (Report.Preview ? "预计归类 " : "已归类 ") + Report.Moved + " 件；其余 " + left + " 件保持原位。" +
                         (Report.Approximate ? " 部分特殊位置无法精确模拟，已在路径标注。" : "");
                     LastSummary = Report.Summary; if (!Report.Preview) Core.Log(LastSummary);
                     Editor.ReportChanged(); return;
@@ -73,17 +76,16 @@ namespace SmartStash
             var grids = Storage.Collect().Where(g => Storage.Key(g) != null).OrderBy(Storage.Key, StringComparer.Ordinal).ToList();
             var rules = new Dictionary<GameInventory, Rule>();
             foreach (var grid in grids) { rules[grid] = Storage.Read(grid); yield return null; }
-            var ignored = Storage.IgnoredAreas();
-            var ignoredBodies = new HashSet<GameItem>(grids.Where(g => ignored.Contains(Storage.Key(g))).Select(g => g.GetParentItem()).Where(i => i != null));
-            grids = grids.Where(g => !ignored.Contains(Storage.Key(g)) && !ignored.Any(k =>
-                grids.Any(parent => Storage.Key(parent) == k && GraphUtils.FindParentEquals(g, parent)))).ToList();
-            var targets = grids.Where(g => rules[g].Input || Fridge.Smart(g) || (report.Options.Enabled && Vending.Machine(g) != null))
+            var access = grids.ToDictionary(g => g, Storage.Access);
+            var targets = grids.Where(g => AreaPolicy.CanTarget(access[g], rules[g].Input, Fridge.Smart(g), Vending.Machine(g) != null, report.Options.Enabled))
                 .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = EffectiveRule(g, rules[g]),
                     Fallback = !Fridge.Smart(g) && Vending.Machine(g) == null && rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
                     Cold = Fridge.Smart(g) ? Fridge.Zone(g) : ColdZone.None,
+                    ProcessingInput = MachineAreas.Input(g), InputMachine = MachineAreas.Input(g) ? g.GetParentItem() : null,
                     Vending = Vending.Machine(g) != null, VendingPowered = Vending.Machine(g) != null && Vending.Powered(g), Native = g }).ToList();
-            var sources = grids.Where(g => Storage.AutomaticSource(g, rules[g])).ToList();
-            var parents = new HashSet<GameItem>(ignoredBodies);
+            var sources = grids.Where(g => access[g].Remove && Storage.RemoveSupported(g)).ToList();
+            report.SourceCount = sources.Count; report.TargetCount = targets.Count;
+            var parents = new HashSet<GameItem>(grids.Select(g => g.GetParentItem()).Where(Storage.IsContainerBody));
             foreach (var grid in sources.Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())
             {
                 GameItem p = grid.GetParentItem(); int depth = 0;
@@ -100,7 +102,7 @@ namespace SmartStash
                     if (item.state != null && item.state.dict != null) types.AddRange(item.state.dict.Keys.Where(k => !types.Contains(k)));
                     string name = item.GetDisplayName(false) ?? item.identifier;
                     string hold = !Storage.Accessible(source, false) ? "来源上锁或无法访问" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "非己方物品，不搬运" :
-                        ItemPinHelper.IsPinned(item) ? "物品已固定" : protectedIds.Contains(item.identifier) ? "全局保护清单" : parents.Contains(item) ? "保留参与整理的容器本体" : null;
+                        ItemPinHelper.IsPinned(item) ? "物品已固定" : protectedIds.Contains(item.identifier) ? "全局保护清单" : parents.Contains(item) ? "保留容器本体" : null;
                     int price = VendingMachineHelper.GetVendingPrice(item);
                     ColdZone sourceCold = Fridge.Smart(source) ? Fridge.Zone(source) : ColdZone.None;
                     report.Items.Add(new RouteItem { Token = Storage.Key(source) + ":" + item.uniqueId, SourceKey = Storage.Key(source),
@@ -108,6 +110,7 @@ namespace SmartStash
                         HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount, Price = price, Multiplier = Vending.Multiplier(item, price),
                         ChillBonus = Fridge.Bonus(item, ColdZone.Chill), FreezeBonus = Fridge.Bonus(item, ColdZone.Freeze),
                         SourceCold = sourceCold, ColdReady = Fridge.Ready(item, sourceCold),
+                        OutputMachine = MachineAreas.Output(source) ? source.GetParentItem() : null,
                         Sellable = price > 0 && !HopperHelper.IsHopper(item), Native = new NativeSource { Item = item, Grid = source } });
                     yield return null;
                 }
@@ -127,6 +130,8 @@ namespace SmartStash
         public Placement Put(RouteItem item, RouteTarget target, int requested)
         {
             var source = (NativeSource)item.Native; var grid = (GameInventory)target.Native;
+            if (!Storage.Access(source.Grid).Remove || !Storage.Access(grid).Insert)
+                return new Placement { Reason = "此位置未允许拿出或放入" };
             if (source.Item.parentInventory != source.Grid || !GeneralHelper.IsItemEffectivelyOwned(source.Item) || ItemPinHelper.IsPinned(source.Item) ||
                 !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "来源物品状态已变化" };
             if (!Storage.Accessible(grid, true)) return new Placement { Reason = "位置上锁或无法访问" };

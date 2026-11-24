@@ -73,6 +73,46 @@ internal static class SpecialNativeTests
         machine.modifiedState.dict.Add("VENDING_MACHINE_TAG", new TagState("VENDING_MACHINE_TAG", "Vending") { valueEnabled = true });
         Check(Vending.Machine(chill) == machine && Vending.Machine(freeze) == null && Fridge.Zone(chill) == ColdZone.None, "vending requires correct tag and stock grid, not another compartment");
         Check(!Vending.Powered(chill), "native power query rejects vending with no battery slot without consuming power");
+        Check(Storage.IsContainerBody(Item("bag", "STORAGE")) && Storage.IsContainerBody(Item("machine", "MACHINE")), "container infrastructure remains protected even when its actions are disabled");
+        Check(!Storage.IsContainerBody(Item("gun", "WEAPON")), "unselected weapon attachment slots do not protect all weapon bodies");
+        var furnace = Item("furnace", "MACHINE");
+        var panels = new List<MachineryPanel>();
+        var inventories = new List<GameGridInventory>();
+        foreach (string role in new[] { "module", "input", "output" })
+        {
+            var inventory = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
+            Field(inventory, typeof(GameInventory), "<parent>k__BackingField", furnace);
+            Field(inventory, typeof(TagSystem), "<dict>k__BackingField", new Dictionary<string, TagState>());
+            var intake = (MachineryIntake)FormatterServices.GetUninitializedObject(typeof(MachineryIntake));
+            Field(intake, typeof(MachineryIntake), "<content>k__BackingField", inventory);
+            var panel = (MachineryPanel)FormatterServices.GetUninitializedObject(typeof(MachineryPanel)); panel.role = role;
+            Field(panel, typeof(MachineryPanel), "<content>k__BackingField", intake);
+            panels.Add(panel); inventories.Add(inventory);
+        }
+        var machineRow = (MachineryPanelRow)FormatterServices.GetUninitializedObject(typeof(MachineryPanelRow));
+        Field(machineRow, typeof(MachineryPanelRow), "panels", panels);
+        var furnaceWindow = (PixelWindow)FormatterServices.GetUninitializedObject(typeof(PixelWindow));
+        Field(furnaceWindow, typeof(PixelWindow), "<childElement>k__BackingField", machineRow); Set(furnace, "<contentWindow>k__BackingField", furnaceWindow);
+        Check(MachineAreas.Input(inventories[1]) && MachineAreas.Output(inventories[2]) && !MachineAreas.Output(inventories[0]), "native panel roles distinguish wrapped furnace input, output, and module inventories");
+        Check(!inventories[2].IsInsertLocked() && Storage.RemoveSupported(inventories[2]), "unlocked furnace output still supports removal by native output role");
+        Check(!Storage.RemoveSupported(inventories[1]) && !Storage.RemoveSupported(inventories[0]), "machine input and module bays do not gain removal permission from output support");
+        var menu = (GridPixelElement)FormatterServices.GetUninitializedObject(typeof(GridPixelElement));
+        Field(menu, typeof(GridPixelElement), "gridWidth", 1); Field(menu, typeof(GridPixelElement), "gridHeight", 3);
+        var originalRows = new PixelElement[] {
+            (RichTextElement)FormatterServices.GetUninitializedObject(typeof(RichTextElement)),
+            (RichTextElement)FormatterServices.GetUninitializedObject(typeof(RichTextElement)),
+            (RichTextElement)FormatterServices.GetUninitializedObject(typeof(RichTextElement)) };
+        Field(menu, typeof(GridPixelElement), "childElements", originalRows);
+        Field(menu, typeof(GridPixelElement), "childInners", new TreeNodeRender[3]);
+        Field(menu, typeof(GridPixelElement), "childMinimumSize", new (int, int)[] { (90, 20), (90, 20), (90, 20) });
+        var originalRoot = menu;
+        for (int open = 0; open < 3; open++)
+        {
+            Check(MenuRows.Grow(menu) == 3 && menu.gridHeight == 4 && object.ReferenceEquals(originalRoot, menu), "menu extension preserves exact root identity on repeated opens");
+            Check(menu.GetElement(0, 0) == originalRows[0] && menu.GetElement(0, 1) == originalRows[1] && menu.GetElement(0, 2) == originalRows[2] && menu.GetElement(0, 3) == null, "native and companion menu rows retain exact references and new slot is empty");
+            MenuRows.TrimLast(menu);
+            Check(menu.gridHeight == 3 && menu.GetElement(0, 2) == originalRows[2], "menu cleanup removes only appended slot without duplicate rows");
+        }
         return checks;
     }
 }

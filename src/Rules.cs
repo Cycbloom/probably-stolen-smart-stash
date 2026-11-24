@@ -22,17 +22,6 @@ namespace SmartStash
             return !Negative.Matches(facts) && Positive.Matches(facts);
         }
 
-        internal static bool Condition(List<string> wanted, List<string> words, IEnumerable<string> have, string text, bool or, bool empty)
-        {
-            bool t = wanted.Count > 0, k = words.Count > 0;
-            if (!t && !k) return empty;
-            bool mt = t && have != null && wanted.Any(x => have.Contains(x));
-            bool mk = k && words.Any(x => !string.IsNullOrEmpty(x) && (text ?? "").IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
-            if (!t) return mk;
-            if (!k) return mt;
-            return or ? mt || mk : mt && mk;
-        }
-
         internal string Serialize()
         {
             return string.Join("~", new[] { "v3", (Input ? "in" : "") + (Output ? ",out" : ""),

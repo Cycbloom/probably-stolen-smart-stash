@@ -20,7 +20,7 @@ namespace SmartStash
     }
     internal sealed class FilterNode
     {
-        // any / all groups, type, item ID, name substring, full-text substring.
+        // any / all groups, type, exact item ID, exact display name, full-text substring.
         internal string Kind = "any", Value = "";
         internal bool Not;
         internal List<FilterNode> Children = new List<FilterNode>();
@@ -33,7 +33,8 @@ namespace SmartStash
             else if (string.IsNullOrEmpty(Value)) result = false;
             else if (Kind == "type") result = f.Types.Contains(Value);
             else if (Kind == "item") result = string.Equals(f.Id, Value, StringComparison.Ordinal);
-            else result = ((Kind == "name" ? f.Name : f.Text) ?? "").IndexOf(Value, StringComparison.OrdinalIgnoreCase) >= 0;
+            else if (Kind == "name") result = string.Equals(f.Name, Value, StringComparison.Ordinal);
+            else result = (f.Text ?? "").IndexOf(Value, StringComparison.OrdinalIgnoreCase) >= 0;
             return Not ? !result : result;
         }
         internal string Serialize()

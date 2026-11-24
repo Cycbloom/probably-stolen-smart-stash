@@ -40,7 +40,89 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); ProcessingPriority(); return checks;
+    }
+    private static void ProcessingPriority()
+    {
+        var furnace = Target("furnace", Leaf("type", "MATERIAL")); furnace.ProcessingInput = true; furnace.InputMachine = new object();
+        var store = Target("materials", Leaf("type", "MATERIAL"));
+        var vending = Target("vending"); vending.Vending = true;
+        var ore = Item("ore", 5, "MATERIAL"); ore.SourceKey = "materials";
+        var space = new Space { Free = new Dictionary<string, int> { { "furnace", 2 }, { "materials", 10 }, { "vending", 10 } } };
+        var receipts = AreaPolicy.Sort(new List<RouteItem> { ore }, new List<RouteTarget> { store, vending, furnace }, space, new StockOptions { Enabled = true, HighCap = 1 }).ToList();
+        var moves = receipts.Where(r => r.Moved > 0).ToList();
+        Check(moves[0].Target == furnace && moves[0].Moved == 2, "processing input precedes vending and already-matching warehouse");
+        Check(moves.Where(r => r.Target == vending).Sum(r => r.Moved) == 1 && ore.Remaining == 2, "machine overflow can restock vending while correct warehouse remainder stays put");
+        ore = Item("ore", 1, "MATERIAL"); ore.SourceKey = "materials"; space.Free["furnace"] = 0;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { ore }, new List<RouteTarget> { furnace, store }, space, new StockOptions()).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "full processing machine preserves goods already in appropriate storage");
+        ore = Item("ore", 1, "MATERIAL"); space.Free["furnace"] = 0;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { ore }, new List<RouteTarget> { furnace, store }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == store, "failed machine intake falls through to ordinary storage");
+        var product = Item("ingot", 1, "MATERIAL"); product.OutputMachine = furnace.InputMachine; space.Free["furnace"] = 5;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { product }, new List<RouteTarget> { furnace, store }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == store, "machine product does not loop into same machine's material intake");
+        var nextMachine = Target("next", Leaf("type", "MATERIAL")); nextMachine.ProcessingInput = true; nextMachine.InputMachine = new object(); space.Free["next"] = 5;
+        product = Item("ingot", 1, "MATERIAL"); product.OutputMachine = furnace.InputMachine;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { product }, new List<RouteTarget> { furnace, nextMachine, store }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == nextMachine, "product may feed a different explicitly enabled processing machine");
+        furnace.Rule.Reject = Leaf("item", "ore"); ore = Item("ore", 1, "MATERIAL");
+        receipts = AreaPolicy.Sort(new List<RouteItem> { ore }, new List<RouteTarget> { furnace, store }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == store, "processing priority never bypasses local exclusions");
+    }
+    private static void AccessPermissions()
+    {
+        foreach (string raw in new[] { null, "", "v1~true~1", "v1~1", "v2~1~1", "v1~1~1~extra" })
+        {
+            var denied = AreaAccess.Parse(raw);
+            Check(!denied.Insert && !denied.Remove, "missing or malformed explicit permissions deny both actions");
+            Check(!AreaPolicy.CanTarget(denied, true, true, true, true), "category rules and special machines cannot bypass default insert denial");
+        }
+        for (int bits = 0; bits < 4; bits++)
+        {
+            var access = new AreaAccess { Insert = (bits & 1) != 0, Remove = (bits & 2) != 0 };
+            var loaded = AreaAccess.Parse(access.Serialize());
+            Check(loaded.Insert == access.Insert && loaded.Remove == access.Remove, "two independent permission bits survive roundtrip");
+            Check(AreaPolicy.CanTarget(loaded, true, false, false, false) == access.Insert, "ordinary insert permission does not depend on removal permission");
+            Check(AreaPolicy.SafeSource(loaded.Remove, false, false, false, false) == access.Remove, "ordinary removal permission does not depend on insert permission");
+            Check(AreaPolicy.CanTarget(loaded, false, true, false, false) == access.Insert, "fridge auto policy requires insert permission");
+            Check(AreaPolicy.CanTarget(loaded, false, false, true, true) == access.Insert, "vending auto policy requires insert permission");
+            loaded.Insert = !loaded.Insert;
+            Check(loaded.Remove == access.Remove, "changing insert permission preserves removal permission");
+        }
+        var configured = new Rule { Input = true, Output = true, Receive = Leaf("type", "FOOD") };
+        var freshAccess = AreaAccess.Parse(configured.Serialize());
+        Check(!freshAccess.Insert && !freshAccess.Remove, "legacy rule flags do not authorize either action");
+        AreaFilters.ToggleType(configured, "MEDICAL");
+        Check(!freshAccess.Insert && !freshAccess.Remove, "selecting categories does not silently grant permissions");
+        var chill = Target("chill"); chill.Cold = ColdZone.Chill;
+        var vending = Target("vending"); vending.Vending = true;
+        var food = Target("food", Leaf("type", "FOOD"));
+        var accessByKey = new Dictionary<string, AreaAccess> {
+            { "chill", new AreaAccess { Remove = true } }, { "vending", new AreaAccess { Insert = true } }, { "food", new AreaAccess { Insert = true } }
+        };
+        var targets = new[] { chill, vending, food }.Where(t => AreaPolicy.CanTarget(accessByKey[t.Key], t.Rule.Input, t.Cold != ColdZone.None, t.Vending, true)).ToList();
+        var finished = Item("drink", 3, "FOOD"); finished.SourceKey = "chill"; finished.SourceCold = ColdZone.Chill; finished.ColdReady = true; finished.ChillBonus = 20;
+        var pending = Item("pending", 1, "FOOD"); pending.SourceKey = "chill"; pending.SourceCold = ColdZone.Chill; pending.ChillBonus = 20;
+        var space = new Space { Free = new Dictionary<string, int> { { "chill", 10 }, { "vending", 10 }, { "food", 10 } } };
+        var receipts = AreaPolicy.Sort(new List<RouteItem> { finished, pending }, targets, space, new StockOptions { Enabled = true, HighCap = 1 }).ToList();
+        Check(receipts.Where(r => r.Item == finished).Sum(r => r.Moved) == 1 && finished.Remaining == 2 && finished.HoldReason.Contains("保冷"), "remove-only fridge exports demand and keeps leftover finished stock without insert permission");
+        Check(!receipts.Any(r => r.Item == pending && r.Moved > 0), "remove-only fridge keeps unfinished goods pending instead of draining them to ordinary storage");
+        Check(!receipts.Any(r => r.Target == chill && r.Moved > 0), "remove-only fridge is never a refill destination");
+        accessByKey["chill"] = new AreaAccess { Insert = true };
+        var incoming = Item("fresh", 1, "FOOD"); incoming.ChillBonus = 20;
+        finished = Item("drink", 3, "FOOD"); finished.SourceKey = "chill"; finished.SourceCold = ColdZone.Chill; finished.ColdReady = true; finished.ChillBonus = 20;
+        var sources = new[] { incoming, finished }.Where(i => i.SourceKey == "source" || accessByKey[i.SourceKey].Remove).ToList();
+        receipts = AreaPolicy.Sort(sources, new List<RouteTarget> { chill }, space, new StockOptions { Enabled = true, HighCap = 2 }).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Item == incoming && finished.Remaining == 3, "insert-only fridge accepts new goods while existing stock is never gathered as source");
+        accessByKey["chill"] = new AreaAccess { Insert = true, Remove = true };
+        finished = Item("drink", 3, "FOOD"); finished.SourceKey = "chill"; finished.SourceCold = ColdZone.Chill; finished.ColdReady = true; finished.ChillBonus = 20;
+        incoming = Item("fresh", 1, "FOOD"); incoming.ChillBonus = 20;
+        targets = new[] { chill, vending, food }.Where(t => AreaPolicy.CanTarget(accessByKey[t.Key], t.Rule.Input, t.Cold != ColdZone.None, t.Vending, true)).ToList();
+        sources = new[] { incoming, finished }.Where(i => i.SourceKey == "source" || accessByKey[i.SourceKey].Remove).ToList();
+        space = new Space { CreditSources = true, Free = new Dictionary<string, int> { { "chill", 0 }, { "vending", 10 }, { "food", 10 } } };
+        receipts = AreaPolicy.Sort(sources, targets, space, new StockOptions { Enabled = true, HighCap = 1 }).ToList();
+        Check(receipts.Any(r => r.Item == finished && r.Target == vending && r.Moved == 1) && receipts.Any(r => r.Item == incoming && r.Target == chill && r.Moved == 1), "enabling both fridge actions permits finished exports and same-run raw refill together");
     }
     private static void ColdPipeline()
     {
@@ -182,12 +264,12 @@ internal static class RoutingTests
     }
     private static void Areas()
     {
-        Check(AreaPolicy.SafeSource("r:backInv", false, false, false, false, false, false), "counter automatic without source setup");
-        Check(AreaPolicy.SafeSource("bag", false, true, false, false, false, false), "ordinary storage automatic");
-        Check(!AreaPolicy.SafeSource("machine", true, false, true, false, false, true), "never drain active machine input even with old output flag");
-        Check(AreaPolicy.SafeSource("machine-output", false, false, true, true, false, false), "machine output can be collected automatically");
-        Check(!AreaPolicy.SafeSource("vending", true, true, false, false, true, true), "never empty vending stock");
-        Check(!AreaPolicy.SafeSource("r:showcase", false, false, false, false, false, false), "unassigned showcase is not emptied");
+        Check(!AreaPolicy.SafeSource(false, false, false, false, false), "counter and storage are not sources without explicit removal permission");
+        Check(AreaPolicy.SafeSource(true, false, false, false, false), "explicit removal allows ordinary inventory as source");
+        Check(!AreaPolicy.SafeSource(true, true, false, false, false), "explicit permission still cannot drain working machine input");
+        Check(AreaPolicy.SafeSource(true, true, true, false, false), "machine output can be collected after explicit removal permission");
+        Check(!AreaPolicy.SafeSource(true, true, false, true, false), "never empty vending stock");
+        Check(!AreaPolicy.SafeSource(false, true, false, false, true) && AreaPolicy.SafeSource(true, true, false, false, true), "fridge removal requires its own explicit permission");
         var purpose = new Rule { Reject = Group("any", Leaf("item", "battery")) };
         AreaFilters.ToggleType(purpose, "HOUSEHOLD_GOOD");
         AreaFilters.ToggleType(purpose, "MEDICAL");
@@ -265,8 +347,11 @@ internal static class RoutingTests
         var exact = Leaf("item", "battery");
         Check(exact.Matches(new FilterFacts { Id = "battery", Name = "电池" }), "exact ID matches localized item");
         Check(!exact.Matches(new FilterFacts { Id = "large-battery", Name = "大电池" }), "exact ID doesn't exclude similar names");
-        Check(Leaf("name", "电池").Matches(new FilterFacts { Name = "大电池" }), "explicit keyword remains substring");
-        var r = Rule.FromLegacy("in~0~HOUSEHOLD_GOOD~清洁~777", "in~1~PAWN_TICKET_ID~当票~0~1", "and");
+        var exactName = Leaf("name", "电池");
+        Check(exactName.Matches(new FilterFacts { Name = "电池" }) && !exactName.Matches(new FilterFacts { Name = "大电池" }) && !exactName.Matches(new FilterFacts { Name = "电池组" }), "picked full names never match prefix or suffix variants");
+        Check(FilterNode.Parse(exactName.Serialize()).Matches(new FilterFacts { Name = "电池" }), "full picked name survives save roundtrip");
+        Check(!new Rule { Receive = Group("all"), Reject = exactName }.Matches(new string[0], "电池", "") && new Rule { Receive = Group("all"), Reject = exactName }.Matches(new string[0], "大电池", ""), "exact-name exclusions do not suppress longer item names");
+        var r = Rule.FromLegacy("in~0~HOUSEHOLD_GOOD~清洁剂~777", "in~1~PAWN_TICKET_ID~当票~0~1", "and");
         string raw = r.Serialize(); var migrated = Rule.Parse(raw);
         Check(raw.StartsWith("v3~") && migrated.Priority == 777, "v3 seeds legacy priority");
         Check(migrated.Matches(new[] { "HOUSEHOLD_GOOD" }, "清洁剂", "清洁剂"), "legacy include conjunction retained");

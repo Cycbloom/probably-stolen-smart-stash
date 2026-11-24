@@ -30,6 +30,7 @@ namespace SmartStash
         internal int ChillBonus, FreezeBonus;
         internal bool ColdReady;
         internal ColdZone SourceCold;
+        internal object OutputMachine;
         internal double Multiplier;
         internal bool Sellable;
         internal object Native;
@@ -41,6 +42,8 @@ namespace SmartStash
         internal bool Fallback, Vending;
         internal bool VendingPowered = true;
         internal ColdZone Cold;
+        internal bool ProcessingInput;
+        internal object InputMachine;
         internal object Native;
     }
     internal sealed class Receipt

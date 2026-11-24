@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.5.0 已启用；冰箱按需出成品，再补待加工物品。");
+            Log("v0.7.0 已启用；修复菜单兼容、完整名称匹配与机器加工优先。");
         }
         public void OnDisable()
         {
@@ -69,10 +69,9 @@ namespace SmartStash
     internal static class Settings
     {
         private static ConfigEntry<string> stashKey, configKey;
-        private static ConfigEntry<bool> crateOutput, vendingEnabled;
+        private static ConfigEntry<bool> vendingEnabled;
         internal static KeyCode StashKey { get { return ParseKey(stashKey.Value, KeyCode.Tab); } }
         internal static KeyCode ConfigKey { get { return ParseKey(configKey.Value, KeyCode.BackQuote); } }
-        internal static bool CrateOutput { get { return crateOutput.Value; } }
         internal static bool VendingEnabled { get { return vendingEnabled.Value; } }
         internal static float Minimum, Relative;
         internal static int LowCap = 1, HighCap = 2;
@@ -88,10 +87,9 @@ namespace SmartStash
             ModConfig c = ModHelper.GetConfig(Core.Id);
             stashKey = c.Define("keybind", "Tab", Section, () => "归仓快捷键（键名）", null, () => "默认 Tab，可在游戏按键设置中重新绑定。", false);
             configKey = c.Define("configkey", "BackQuote", Section, () => "配置快捷键（键名）", null, () => "默认 BackQuote（`，反引号）；配置鼠标指向的储藏区。", false);
-            crateOutput = c.Define("crateoutput", true, Section, () => "自动整理已开锁物资箱", () => "不用单独设置物资箱；上锁箱子不会搬运。", false);
             vendingEnabled = c.Define("vending", true, Section, () => "售货机收益优先补货", () => "只影响本模组归仓，关闭后售货机按普通输入位置处理。", false);
             ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "stash_key", () => "智能归仓", () => StashKey, v => stashKey.Set(v.ToString()), () => "执行本场景内的归仓。原版一键归仓同时启用时，新版暂停搬运。");
-            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "config_key", () => "配置储藏区用途", () => ConfigKey, v => configKey.Set(v.ToString()), () => "鼠标指向一个储藏区，选择这里存什么。没有指向时打开储藏区总览。");
+            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "config_key", () => "配置归仓动作与类别", () => ConfigKey, v => configKey.Set(v.ToString()), () => "鼠标指向一个位置，分别允许放入、允许拿出，再选择收纳类别。没有指向时打开总览。");
             ModHelper.AddGameOptionSection(Core.Id, "stock", () => "智能归仓 · 售货机补货");
             Slider("min_score", "最低边际分数", () => Minimum, v => Minimum = v, 500, false);
             Slider("rel_floor", "相对下界（%）", () => Relative, v => Relative = v, 100, true);

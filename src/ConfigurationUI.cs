@@ -10,6 +10,7 @@ namespace SmartStash
         internal GameInventory Grid;
         internal string Key;
         internal Rule Rule;
+        internal AreaAccess Access = new AreaAccess();
         internal string Name { get { return Grid == null ? Rule.DisplayName : Storage.Display(Grid, Rule); } }
     }
     internal static class Editor
@@ -41,7 +42,7 @@ namespace SmartStash
             owner = EmporiumEntry.Instance; save = PlayerStore.Instance; wasStore = Storage.InStore;
             var grids = Storage.Collect(); if (target != null && !grids.Contains(target)) grids.Add(target);
             entries = grids.Where(g => Storage.Key(g) != null).GroupBy(Storage.Key).Select(g => g.First())
-                .Select(g => new InventoryEntry { Grid = g, Key = Storage.Key(g), Rule = Storage.Read(g) }).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
+                .Select(g => new InventoryEntry { Grid = g, Key = Storage.Key(g), Rule = Storage.Read(g), Access = Storage.Access(g) }).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
             selected = entries.FirstOrDefault(e => e.Grid == target);
             view = selected == null ? "areas" : "area";
             BuildWindow();
@@ -86,15 +87,15 @@ namespace SmartStash
         }
         private static void Areas(CustomUIBuilder b)
         {
-            b.AddHeader("给每个区域指定一个用途");
-            b.AddLabel("选好这里放什么，按 Tab 自动归类。柜台、背包和普通收纳容器由模组自动处理。"); b.Last.SetTextColor(Muted);
+            b.AddHeader("选择参与归仓的位置");
+            b.AddLabel("允许放入、允许拿出分别设置，默认都关闭。柜台、背包、箱子、冰箱和售货机均需明确启用。"); b.Last.SetTextColor(Muted);
             b.BeginGrid(3, 260, 102, 10);
-            foreach (var entry in entries.Where(e => e.Rule.Input || (e.Grid != null && e.Grid.GetParentItem() != null))) AreaCard(b, entry);
+            foreach (var entry in entries.Where(e => e.Access.Insert || e.Access.Remove)) AreaCard(b, entry);
             b.End();
-            var others = entries.Where(e => !e.Rule.Input && (e.Grid == null || e.Grid.GetParentItem() == null)).ToList();
+            var others = entries.Where(e => !e.Access.Insert && !e.Access.Remove).ToList();
             if (others.Count > 0)
             {
-                b.AddHeader("也可以把这些位置设为储藏区");
+                b.AddHeader("未参与的位置 · 点开后选择允许的动作");
                 b.BeginGrid(3, 260, 86, 10); foreach (var entry in others) AreaCard(b, entry); b.End();
             }
             b.BeginRow(12, TextAnchor.MiddleLeft);
@@ -104,12 +105,12 @@ namespace SmartStash
         private static void AreaCard(CustomUIBuilder b, InventoryEntry entry)
         {
             string purpose = Purpose(entry);
-            bool ignored = !smoke && Storage.IgnoredAreas().Contains(entry.Key);
-            b.AddButton(entry.Name + "\n" + (ignored ? "暂停整理" : purpose), () => { selected = entry; moreTypes = false; view = "area"; Render(); });
-            b.Last.SetTextColor(!ignored && (entry.Rule.Input || (!smoke && entry.Grid != null && (Fridge.Smart(entry.Grid) || Vending.Machine(entry.Grid) != null))) ? Accent : Muted);
+            b.AddButton(entry.Name + "\n" + entry.Access.Label + (entry.Access.Insert ? "\n" + purpose : ""), () => { selected = entry; moreTypes = false; view = "area"; Render(); });
+            b.Last.SetTextColor(entry.Access.Insert || entry.Access.Remove ? Accent : Muted);
         }
         private static string Purpose(InventoryEntry entry)
         {
+            if (!entry.Access.Insert) return entry.Access.Label;
             if (!smoke && entry.Grid != null)
             {
                 if (Fridge.Smart(entry.Grid)) return Fridge.Name(Fridge.Zone(entry.Grid)) + " · 只收可增值物品" + (entry.Rule.Input ? "（已限定类别）" : "");
@@ -123,10 +124,25 @@ namespace SmartStash
             Rule rule = entry.Rule;
             b.BeginRow(10, TextAnchor.MiddleLeft).AddButton("‹ 所有储藏区", () => { StopPick(); view = "areas"; Render(); }); ButtonStyle(b.Last, 160, 34);
             b.AddHeader(entry.Name); b.End();
-            b.AddLabel("这里存放：" + Purpose(entry)); b.Last.SetTextColor(Accent);
+            bool fridge = !smoke && Fridge.Zone(entry.Grid) != ColdZone.None;
+            if (fridge) b.AddLabel("冰箱需要补料并出成品时，请同时勾选下面两个开关。");
+            b.BeginRow(20, TextAnchor.MiddleLeft);
+            b.AddToggle(fridge ? "允许放入（补料）" : "允许放入", entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
+            bool removeSupported = smoke || Storage.RemoveSupported(entry.Grid);
+            b.AddToggle(removeSupported ? (fridge ? "允许拿出（成品出货）" : "允许拿出") : "允许拿出（此位置不支持）", removeSupported && entry.Access.Remove, on => { StopPick(); entry.Access.Remove = on; PersistAccess(); });
+            if (!removeSupported) b.Last.SetInteractable(false);
+            b.End();
+            b.AddLabel("当前设置：" + Purpose(entry)); b.Last.SetTextColor(Accent);
+            if (!entry.Access.Insert)
+            {
+                b.AddLabel("放入已关闭，智能归仓不会向这里放东西。开启后可选择收纳类别或使用专用规则。"); b.Last.SetTextColor(Muted);
+                if (entry.Access.Remove) b.AddLabel(!smoke && Fridge.Smart(entry.Grid) ? "当前只开启了拿出：成品按需出货，其余保冷。开启允许放入后，也会自动补料。" : "只允许从这里拿出物品，自动寻找已经允许放入的合适位置。");
+                return;
+            }
             bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
             ColdZone zone = !smoke && entry.Grid != null ? Fridge.Zone(entry.Grid) : ColdZone.None;
             bool special = machine || zone != ColdZone.None;
+            if (!smoke && MachineAreas.Input(entry.Grid)) b.AddLabel("接收优先级：机器加工优先，放不下或原生规则不接收时再去售货机、普通储藏区。");
             b.BeginRow(14, TextAnchor.UpperLeft);
             b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
             if (machine) VendingOptions(b);
@@ -209,9 +225,12 @@ namespace SmartStash
                 ButtonStyle(b.Last, 230, 32);
             }
             b.End().End();
-            bool ignored = !smoke && Storage.IgnoredAreas().Contains(entry.Key);
-            b.AddToggle("此区域暂不整理", ignored, on => { if (!smoke) Storage.IgnoreArea(entry.Key, on); Render(); });
             b.AddLabel("已放对的物品保持原位；放错的会自动归类。同种物品尽量集中，空间不足则保留原处。"); b.Last.SetTextColor(Muted);
+        }
+        private static void PersistAccess()
+        {
+            if (!smoke) Storage.SaveAccess(selected.Grid, selected.Access);
+            status.SetText("已保存 · " + selected.Name + "：" + selected.Access.Label); Render();
         }
         private static void FridgeOptions(CustomUIBuilder b, ColdZone zone)
         {
@@ -220,7 +239,7 @@ namespace SmartStash
             b.AddLabel("只选择游戏判定能获得本区加成的物品，不会把所有食品塞进来。需要供电，并由游戏在结算时施加加成。"); b.Last.SetTextColor(Muted);
             b.AddToggle("只收可增值物品（推荐）", Fridge.Smart(selected.Grid), on => { Fridge.SetSmart(selected.Grid, on); Persist(); Render(); });
             if (!Fridge.Smart(selected.Grid)) b.AddLabel("已关闭增值筛选；请在下方指定普通收纳类别。游戏自身的接收限制仍然生效。");
-            b.AddLabel("按 Tab 先取已加工成品补售货机，再补入待加工物品。售货机满、缺电或达到上限时，剩余成品留在冰箱保冷。"); b.Last.SetTextColor(Muted);
+            b.AddLabel(selected.Access.Remove ? "两个动作均已开启：按 Tab 先按需取成品，再补料。售货机满、缺电或达到上限时，多余成品继续保冷。" : "当前只开启了放入：补入待加工物品，本区库存不被取走。需要成品上架时，同时开启允许拿出。"); b.Last.SetTextColor(Muted);
         }
         private static void VendingOptions(CustomUIBuilder b)
         {
@@ -293,13 +312,14 @@ namespace SmartStash
             foreach (var node in leaves)
             {
                 FilterNode leaf = node;
-                string text = leaf.Kind == "item" ? ItemName(leaf.Value) : leaf.Kind == "type" ? TypeName(leaf.Value) : "名称含「" + leaf.Value + "」";
+                string text = leaf.Kind == "item" ? ItemName(leaf.Value) : leaf.Kind == "type" ? TypeName(leaf.Value) : leaf.Kind == "name" ? leaf.Value : "描述含「" + leaf.Value + "」";
                 Action remove = () =>
                 {
                     FilterNode root = exclude ? selected.Rule.Reject : selected.Rule.Receive;
                     root.Children.RemoveAll(c => c.Serialize() == leaf.Serialize()); Persist(); Render();
                 };
-                Sprite icon = leaf.Kind == "item" ? Icon(leaf.Value) : null;
+                var namedItem = leaf.Kind == "name" && owner != null ? owner.GetAllItems().FirstOrDefault(i => i.GetDisplayName(false) == leaf.Value) : null;
+                Sprite icon = leaf.Kind == "item" ? Icon(leaf.Value) : namedItem != null ? Icon(namedItem.identifier) : null;
                 if (icon != null) MachineStorageCoordinator.AddChip(b, icon, text, "点击移除", remove);
                 else b.AddButton(text + "\n× 点击移除", remove);
             }
@@ -370,8 +390,11 @@ namespace SmartStash
             if (!valid || !Input.GetMouseButtonDown(0)) return;
             Storage.RememberItem(hit);
             if (pickProtected) { var list = Storage.ProtectedIds(); if (!list.Contains(hit.identifier)) list.Add(hit.identifier); Storage.SaveProtected(list); }
-            else if (pickGroup != null && !pickGroup.Children.Any(c => c.Kind == "item" && c.Value == hit.identifier))
-            { pickGroup.Children.Add(new FilterNode { Kind = "item", Value = hit.identifier }); Persist(); }
+            else if (pickGroup != null)
+            {
+                string name = hit.GetDisplayName(false) ?? hit.identifier;
+                if (!pickGroup.Children.Any(c => c.Kind == "name" && c.Value == name)) { pickGroup.Children.Add(new FilterNode { Kind = "name", Value = name }); Persist(); }
+            }
             Render();
         }
         internal static void ReportChanged() { if (IsOpen && view == "result") Render(); }
@@ -385,7 +408,7 @@ namespace SmartStash
             if (CustomUIManager.Instance == null) return; Close(); smoke = true;
             var rule = new Rule { Input = true, DisplayName = "日用品收纳箱" }; AreaFilters.SetPurpose(rule, "HOUSEHOLD_GOOD");
             rule.Reject = new FilterNode { Children = new List<FilterNode> { new FilterNode { Kind = "item", Value = "battery" }, new FilterNode { Kind = "item", Value = "tape" } } };
-            selected = new InventoryEntry { Key = "smoke", Rule = rule };
+            selected = new InventoryEntry { Key = "smoke", Rule = rule, Access = new AreaAccess { Insert = true } };
             entries = new List<InventoryEntry> { selected }; view = "area"; BuildWindow();
         }
 #endif

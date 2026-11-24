@@ -6,14 +6,15 @@ namespace SmartStash
 {
     internal static class AreaPolicy
     {
-        internal static bool SafeSource(string key, bool assigned, bool storage, bool machine, bool outputOnly, bool vending, bool legacyOutput)
+        internal static bool SafeSource(bool allowRemove, bool machine, bool outputOnly, bool vending, bool fridge)
         {
-            if (vending) return false;
-            if (machine) return outputOnly;
-            return key == "r:root" || key == "r:backInv" || key == "r:frontInv" || key == "r:hidden" || key == "r:afterhour" || assigned || storage || legacyOutput;
+            return allowRemove && !vending && (!machine || outputOnly || fridge);
         }
+        internal static bool CanTarget(AreaAccess access, bool assigned, bool fridge, bool vending, bool stockEnabled)
+        { return access.Insert && (assigned || fridge || (vending && stockEnabled)); }
         internal static bool Accepts(RouteItem item, RouteTarget area)
-        { return (area.Cold == ColdZone.None || Fridge.Bonus(item, area.Cold) > 0) && !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
+        { return !(area.ProcessingInput && item.OutputMachine != null && object.ReferenceEquals(item.OutputMachine, area.InputMachine)) &&
+            (area.Cold == ColdZone.None || Fridge.Bonus(item, area.Cold) > 0) && !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
         internal static int Specificity(FilterNode node, FilterFacts facts)
         {
             if (!node.Matches(facts)) return -1;
@@ -48,25 +49,29 @@ namespace SmartStash
             if (options.Enabled)
                 foreach (var receipt in Routing.Run(items.Where(i => i.ColdReady).ToList(), areas.Where(a => a.Vending && a.VendingPowered).ToList(), space, options, false)) yield return receipt;
             foreach (var item in items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None && i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
-                if (cold.Any(a => a.Key == item.SourceKey && Accepts(item, a)))
-                {
-                    item.HoldReason = "已加工，留在冰箱保冷";
-                    yield return new Receipt { Item = item, Reason = item.HoldReason };
-                }
+            {
+                item.HoldReason = "已加工，留在冰箱保冷";
+                yield return new Receipt { Item = item, Reason = item.HoldReason };
+            }
             // Replenish only original source remainders. Newly received units are never gathered again.
             foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason))
                 .OrderByDescending(i => Math.Max(i.ChillBonus, i.FreezeBonus))
                 .ThenBy(i => cold.Count(a => Accepts(i, a))))
             {
-                if (AlreadyHome(item, cold))
+                if (AlreadyHome(item, cold) || (item.SourceCold != ColdZone.None && Fridge.Bonus(item, item.SourceCold) > 0 &&
+                    !cold.Any(a => Accepts(item, a) && Fridge.Bonus(item, a.Cold) > Fridge.Bonus(item, item.SourceCold))))
                 {
                     item.HoldReason = "已在对应冰箱分区";
                     yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
                 }
                 foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, cold, space), space, options, false)) yield return receipt;
             }
+            // Native processing inputs have priority over vending and ordinary storage.
+            var processing = areas.Where(a => a.ProcessingInput && !a.Vending && a.Cold == ColdZone.None).ToList();
+            foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
+                foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, processing, space), space, options, false)) yield return receipt;
             foreach (var receipt in Routing.Run(items.Where(i => !i.ColdReady).ToList(), areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
-            var stores = areas.Where(a => !a.Vending && a.Cold == ColdZone.None).ToList();
+            var stores = areas.Where(a => !a.Vending && !a.ProcessingInput && a.Cold == ColdZone.None).ToList();
             foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
             {
                 if (AlreadyHome(item, stores))
@@ -96,11 +101,11 @@ namespace SmartStash
             if (rule.Positive.Kind == "all" && rule.Positive.Children.Count == 0) return "其它杂物";
             if (node.Children.Count == 0) return "尚未选择类别";
             var types = node.Children.Where(c => c.Kind == "type").Select(c => typeName(c.Value)).ToList();
-            int items = node.Children.Count(c => c.Kind == "item");
+            int items = node.Children.Count(c => c.Kind == "item" || c.Kind == "name");
             string text = string.Join("、", types.Take(3).ToArray());
             if (types.Count > 3) text += "等 " + types.Count + " 类";
             if (items > 0) text += (text.Length > 0 ? " · " : "") + items + " 种指定物品";
-            if (node.Children.Any(c => c.Kind == "name" || c.Kind == "text")) text += (text.Length > 0 ? " · " : "") + "按关键词分类";
+            if (node.Children.Any(c => c.Kind == "text")) text += (text.Length > 0 ? " · " : "") + "按描述筛选";
             return text;
         }
         internal static void SetPurpose(Rule rule, string type)

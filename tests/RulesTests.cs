@@ -28,7 +28,8 @@ internal static class Tests
         r.ExcludedTypes.Clear(); r.Types.Add("FOOD"); r.Keywords.Add("juice");
         Check(!r.Matches(food, "bread", "bread"), "AND needs keyword");
         Check(!r.Matches(junk, "juice", "juice"), "AND needs type");
-        Check(r.Matches(food, "JUICE", "JUICE"), "case insensitive keyword");
+        Check(r.Matches(food, "juice", "juice"), "complete name matches");
+        Check(!r.Matches(food, "JUICE", "JUICE") && !r.Matches(food, "apple juice", "apple juice"), "name matching requires full exact equality");
         r.Or = true;
         Check(r.Matches(food, "bread", "bread"), "OR accepts type");
         Check(r.Matches(junk, "juice", "juice"), "OR accepts keyword");

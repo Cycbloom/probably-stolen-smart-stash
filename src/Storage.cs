@@ -76,7 +76,7 @@ namespace SmartStash
                 if (r.Input) r.Output = false;
                 Save(grid, r); return r;
             }
-            return new Rule { Output = Settings.CrateOutput && UnlockedCrate(grid) };
+            return new Rule();
         }
         internal static void Save(GameInventory grid, Rule rule)
         {
@@ -125,19 +125,23 @@ namespace SmartStash
         { return Codec.ReadList(ModHelper.GetModData(Core.Id, "protected_ids", "")); }
         internal static void SaveProtected(IEnumerable<string> ids)
         { SaveSetting("protected_ids", Codec.List(ids.Distinct())); }
-        internal static List<string> IgnoredAreas()
-        { return Codec.ReadList(ModHelper.GetModData(Core.Id, "ignored_areas", "")); }
-        internal static void IgnoreArea(string key, bool ignored)
-        { var list = IgnoredAreas(); list.Remove(key); if (ignored) list.Add(key); SaveSetting("ignored_areas", Codec.List(list)); }
-        internal static bool AutomaticSource(GameInventory grid, Rule rule)
+        internal static AreaAccess Access(GameInventory grid)
+        { string key = Key(grid); return key == null ? new AreaAccess() : AreaAccess.Parse(ModHelper.GetModData(Core.Id, "access:" + key, "")); }
+        internal static void SaveAccess(GameInventory grid, AreaAccess access)
         {
             string key = Key(grid);
-            var item = grid.GetParentItem();
-            if (Fridge.Zone(grid) != ColdZone.None) return true;
-            bool storage = grid is GameGridInventory && item != null && (item.IsTag("LOCKED_CONTAINER_TAG") ? Settings.CrateOutput && UnlockedCrate(grid) : item.IsGameItemType("STORAGE"));
-            return AreaPolicy.SafeSource(key, rule.Input, storage,
-                item != null && item.IsGameItemType("MACHINE"), grid.IsInsertLocked() && !grid.IsRemoveLocked(), Vending.Machine(grid) != null, rule.Output);
+            if (key == null) throw new InvalidOperationException("临时位置没有可保存的标识。");
+            SaveSetting("access:" + key, access.Serialize());
         }
+        internal static bool RemoveSupported(GameInventory grid)
+        {
+            var item = grid.GetParentItem();
+            string role = MachineAreas.Role(grid);
+            bool output = role == "output" || (role.Length == 0 && grid.IsInsertLocked() && !grid.IsRemoveLocked());
+            return AreaPolicy.SafeSource(true, item != null && item.IsGameItemType("MACHINE"), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None);
+        }
+        internal static bool IsContainerBody(GameItem item)
+        { return item != null && (item.IsGameItemType("STORAGE") || item.IsGameItemType("MACHINE") || item.IsTag("LOCKED_CONTAINER_TAG")); }
         internal static void SaveSetting(string key, string value)
         { if (ModHelper.GetModData(Core.Id, key, "") != value) { ModHelper.SetModData(Core.Id, key, value); Revision++; } }
         internal static void RememberItem(GameItem item)
@@ -171,12 +175,6 @@ namespace SmartStash
                 ModHelper.SetModDataBool(Core.Id, "area_mode_v1", true); Revision++;
             }
             if (imported > 0) Core.Log("已复制 " + imported + " 个旧位置规则（含排除与且/或）；原数据保留。");
-        }
-        internal static bool UnlockedCrate(GameInventory grid)
-        {
-            GameItem p = grid.GetParentItem();
-            return p != null && p.IsTag("LOCKED_CONTAINER_TAG") && !p.IsTag("LOU_TOY_BOX_TAG") &&
-                !p.GetTagReadonly("LOCK_STATUS").GetBool() && (p.contentWindow == null || !p.contentWindow.isLocked);
         }
         internal static bool Accessible(GameInventory grid, bool input)
         {
@@ -217,6 +215,8 @@ namespace SmartStash
             GameItem p = grid.GetParentItem();
             ColdZone zone = Fridge.Zone(grid);
             if (zone != ColdZone.None) return p.GetDisplayName(false) + " / " + Fridge.Name(zone);
+            string role = MachineAreas.Label(MachineAreas.Role(grid));
+            if (p != null && role.Length > 0) return p.GetDisplayName(false) + " / " + role;
             return p == null ? (Key(grid) ?? "临时格子") : p.GetDisplayName(false) + " / " + (grid.identifier ?? "格子");
         }
     }
