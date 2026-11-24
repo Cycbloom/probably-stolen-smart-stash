@@ -29,5 +29,24 @@ namespace SmartStash
         internal static string Name(ColdZone zone) { return zone == ColdZone.Chill ? "冷藏区" : "冷冻区"; }
         internal static int Bonus(RouteItem item, ColdZone zone)
         { return zone == ColdZone.Chill ? item.ChillBonus : zone == ColdZone.Freeze ? item.FreezeBonus : 0; }
+        private static bool Active(GameItem item, string id)
+        {
+            ItemFeature feature = item.FindItemFeatureByID(id);
+            return feature != null && !feature.isDisabled && feature.GetCurrentValueMod() > 0;
+        }
+        internal static bool Ready(GameItem item, ColdZone zone)
+        {
+            if (zone != ColdZone.None && Bonus(item, zone) <= 0) return false;
+            if (zone == ColdZone.Chill) return Active(item, MachineFridge.CHILLED_FEATURE_ID);
+            if (zone == ColdZone.Freeze)
+            {
+                if (MachineFridge.IsFreezable(item)) return Active(item, MachineFridge.FROZEN_FEATURE_ID);
+                if (MachineFridge.IsSpirit(item)) return Active(item, MachineFridge.ICE_COLD_FEATURE_ID);
+                return Active(item, MachineFridge.CHILLED_FEATURE_ID);
+            }
+            return (Bonus(item, ColdZone.Chill) > 0 && Active(item, MachineFridge.CHILLED_FEATURE_ID)) ||
+                (MachineFridge.IsFreezable(item) && Active(item, MachineFridge.FROZEN_FEATURE_ID)) ||
+                (MachineFridge.IsSpirit(item) && Active(item, MachineFridge.ICE_COLD_FEATURE_ID));
+        }
     }
 }

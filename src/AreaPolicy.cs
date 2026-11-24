@@ -43,8 +43,17 @@ namespace SmartStash
         }
         internal static IEnumerable<Receipt> Sort(List<RouteItem> items, List<RouteTarget> areas, IRouteSpace space, StockOptions options)
         {
-            // Cold storage reserves only qualifying goods before vending can take them.
             var cold = areas.Where(a => a.Cold != ColdZone.None).ToList();
+            // Export finished goods only when vending can actually accept them; retain the rest cold.
+            if (options.Enabled)
+                foreach (var receipt in Routing.Run(items.Where(i => i.ColdReady).ToList(), areas.Where(a => a.Vending && a.VendingPowered).ToList(), space, options, false)) yield return receipt;
+            foreach (var item in items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None && i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
+                if (cold.Any(a => a.Key == item.SourceKey && Accepts(item, a)))
+                {
+                    item.HoldReason = "已加工，留在冰箱保冷";
+                    yield return new Receipt { Item = item, Reason = item.HoldReason };
+                }
+            // Replenish only original source remainders. Newly received units are never gathered again.
             foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason))
                 .OrderByDescending(i => Math.Max(i.ChillBonus, i.FreezeBonus))
                 .ThenBy(i => cold.Count(a => Accepts(i, a))))
@@ -56,7 +65,7 @@ namespace SmartStash
                 }
                 foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, cold, space), space, options, false)) yield return receipt;
             }
-            foreach (var receipt in Routing.Run(items, areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
+            foreach (var receipt in Routing.Run(items.Where(i => !i.ColdReady).ToList(), areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
             var stores = areas.Where(a => !a.Vending && a.Cold == ColdZone.None).ToList();
             foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
             {

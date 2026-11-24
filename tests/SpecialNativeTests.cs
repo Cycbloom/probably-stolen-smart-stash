@@ -21,10 +21,31 @@ internal static class SpecialNativeTests
         item.itemTypes = new List<string>(types); item.itemFeatures = new List<ItemFeature>();
         return item;
     }
+    private static ItemFeature Feature(string id, int bonus)
+    {
+        var feature = (ItemFeature)FormatterServices.GetUninitializedObject(typeof(ItemFeature));
+        feature.identifier = id; feature.useCondition = false; feature.SetPreExposedValueMod(bonus, true);
+        return feature;
+    }
     internal static int RunAll()
     {
         var drink = Item("juice", "BREVAGE");
         Check(Fridge.Bonus(drink, ColdZone.Chill) == 20 && Fridge.Bonus(drink, ColdZone.Freeze) == 20, "native cycle chills beverage in either zone without extra freezer bonus");
+        Check(!Fridge.Ready(drink, ColdZone.Chill), "eligibility alone is not finished processing");
+        drink.modifiedState.dict.Add("CHILLED_KEPT_COLD_TAG", new TagState("CHILLED_KEPT_COLD_TAG", "Cold marker") { valueEnabled = true });
+        Check(!Fridge.Ready(drink, ColdZone.Chill), "maintenance marker without value feature does not count as finished");
+        var coldFeature = Feature("chilled", 20); drink.itemFeatures.Add(coldFeature);
+        Check(Fridge.Ready(drink, ColdZone.Chill) && Fridge.Ready(drink, ColdZone.Freeze) && Fridge.Ready(drink, ColdZone.None), "active chilled value feature is recognized in fridge or on counter");
+        coldFeature.isDisabled = true;
+        Check(!Fridge.Ready(drink, ColdZone.Chill), "disabled value feature is not ready");
+        drink.itemFeatures.Clear(); drink.modifiedState.dict.Remove("CHILLED_KEPT_COLD_TAG");
+        Check(!Fridge.Ready(drink, ColdZone.Chill), "expired or removed feature returns to pending state");
+        var spirit = Item("nudka"); spirit.itemFeatures.Add(Feature("chilled", 20));
+        Check(Fridge.Ready(spirit, ColdZone.Chill) && !Fridge.Ready(spirit, ColdZone.Freeze), "chilled spirit in freezer still waits for stronger ice-cold feature");
+        spirit.itemFeatures.Clear(); spirit.itemFeatures.Add(Feature("iceCold", 25));
+        Check(Fridge.Ready(spirit, ColdZone.Freeze), "ice-cold spirit is finished in freezer");
+        var dessert = Item("beis_icecream"); dessert.itemFeatures.Add(Feature("frozen", 25));
+        Check(Fridge.Ready(dessert, ColdZone.Freeze) && !Fridge.Ready(dessert, ColdZone.Chill), "frozen dessert is only recognized for proper processing zone");
         Check(Fridge.Bonus(Item("ration", "WATER_RATION"), ColdZone.Chill) == 20, "native eligibility chills water ration");
         Check(Fridge.Bonus(Item("bottled_water_premium"), ColdZone.Chill) == 20, "native premium water exception retained");
         Check(Fridge.Bonus(Item("beis_icecream"), ColdZone.Freeze) == 25 && Fridge.Bonus(Item("beis_icecream"), ColdZone.Chill) == 0, "native exact icecream exception only freezes");
@@ -51,6 +72,7 @@ internal static class SpecialNativeTests
         machine.modifiedState.dict.Remove("FRIDGE_TAG");
         machine.modifiedState.dict.Add("VENDING_MACHINE_TAG", new TagState("VENDING_MACHINE_TAG", "Vending") { valueEnabled = true });
         Check(Vending.Machine(chill) == machine && Vending.Machine(freeze) == null && Fridge.Zone(chill) == ColdZone.None, "vending requires correct tag and stock grid, not another compartment");
+        Check(!Vending.Powered(chill), "native power query rejects vending with no battery slot without consuming power");
         return checks;
     }
 }

@@ -22,10 +22,16 @@ internal static class RoutingTests
     {
         internal Dictionary<string, int> Free = new Dictionary<string, int>();
         internal Dictionary<string, int> Stock = new Dictionary<string, int>();
+        internal bool CreditSources;
         public Placement Put(RouteItem item, RouteTarget target, int requested)
         {
             int n; Free.TryGetValue(target.Key, out n); n = Math.Min(n, requested); Free[target.Key] -= n;
             string key = target.Key + ":" + item.Facts.Id; int existing; Stock.TryGetValue(key, out existing); Stock[key] = existing + n;
+            if (CreditSources && Free.ContainsKey(item.SourceKey))
+            {
+                Free[item.SourceKey] += n;
+                string from = item.SourceKey + ":" + item.Facts.Id; int count; Stock.TryGetValue(from, out count); Stock[from] = Math.Max(0, count - n);
+            }
             return new Placement { Amount = n, Reason = "无空间" };
         }
         public int Existing(RouteTarget target, string id) { int count; Stock.TryGetValue(target.Key + ":" + id, out count); return count; }
@@ -34,7 +40,49 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); return checks;
+    }
+    private static void ColdPipeline()
+    {
+        var chill = Target("chill"); chill.Cold = ColdZone.Chill;
+        var vending = Target("vending"); vending.Vending = true;
+        var food = Target("food", Leaf("type", "FOOD"));
+        var areas = new List<RouteTarget> { chill, vending, food };
+        var options = new StockOptions { Enabled = true, HighCap = 2, LowCap = 1 };
+        Func<int, RouteItem> ready = count => { var item = Item("juice", count, "FOOD"); item.ColdReady = true; item.SourceCold = ColdZone.Chill; item.SourceKey = "chill"; item.ChillBonus = 20; item.FreezeBonus = 20; return item; };
+        Func<RouteItem> fresh = () => { var item = Item("juice", 2, "FOOD"); item.ChillBonus = 20; item.FreezeBonus = 20; return item; };
+        var finished = ready(10); var raw = fresh();
+        var space = new Space { CreditSources = true, Free = new Dictionary<string, int> { { "chill", 0 }, { "vending", 10 }, { "food", 10 } }, Stock = new Dictionary<string, int> { { "chill:juice", 10 } } };
+        var receipts = AreaPolicy.Sort(new List<RouteItem> { raw, finished }, areas, space, options).ToList();
+        var moves = receipts.Where(r => r.Moved > 0).ToList();
+        Check(moves.Where(r => r.Item == finished && r.Target == vending).Sum(r => r.Moved) == 2 && finished.Remaining == 8, "export only vending demand from ten finished units");
+        Check(finished.HoldReason.Contains("保冷") && !moves.Any(r => r.Item == finished && r.Target != vending), "unused finished units remain cold without bouncing into another area");
+        Check(moves.Last().Item == raw && moves.Last().Target == chill && raw.Remaining == 0, "raw goods refill space released by finished exports in same run");
+        Check(moves.Take(2).All(r => r.Item == finished) && moves.Sum(r => r.Moved) == 4, "finished exports precede raw refill with each unit moved only once");
+        finished = ready(4); raw = fresh(); space.Free["chill"] = 0; space.Stock["vending:juice"] = 2;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { raw, finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Item == finished && r.Moved > 0) && finished.Remaining == 4, "existing vending cap leaves all finished goods cold");
+        finished = ready(4); space.Stock["vending:juice"] = 0; space.Free["vending"] = 0;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0) && finished.HoldReason.Contains("保冷"), "full vending machine does not remove finished goods");
+        finished = ready(4); space.Free["vending"] = 10; vending.Rule.Reject = Leaf("item", "juice");
+        receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "vending exclusion keeps finished goods in fridge");
+        vending.Rule.Reject = Group("any"); vending.VendingPowered = false; finished = ready(4);
+        receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0) && finished.HoldReason.Contains("保冷"), "unpowered vending cannot export cold finished goods through later stage");
+        vending.VendingPowered = true; finished = ready(4); options.Enabled = false;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "disabled restocking preserves finished fridge goods");
+        options.Enabled = true; options.Minimum = 100; finished = ready(4);
+        receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "finished exports obey shared score threshold");
+        options.Minimum = 0; finished = ready(4); finished.ColdReady = false;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0) && finished.Remaining == 4, "eligible but not yet processed fridge items wait for native cycle");
+        finished = ready(3); finished.HoldReason = "全局保护清单";
+        receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "finished goods still respect global protection");
     }
     private static void ColdStorage()
     {

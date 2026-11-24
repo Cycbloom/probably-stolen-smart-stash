@@ -28,6 +28,8 @@ namespace SmartStash
         internal FilterFacts Facts;
         internal int Units, Remaining, Price;
         internal int ChillBonus, FreezeBonus;
+        internal bool ColdReady;
+        internal ColdZone SourceCold;
         internal double Multiplier;
         internal bool Sellable;
         internal object Native;
@@ -37,6 +39,7 @@ namespace SmartStash
         internal string Key, Name;
         internal Rule Rule;
         internal bool Fallback, Vending;
+        internal bool VendingPowered = true;
         internal ColdZone Cold;
         internal object Native;
     }

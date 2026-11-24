@@ -81,7 +81,7 @@ namespace SmartStash
                 .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = EffectiveRule(g, rules[g]),
                     Fallback = !Fridge.Smart(g) && Vending.Machine(g) == null && rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
                     Cold = Fridge.Smart(g) ? Fridge.Zone(g) : ColdZone.None,
-                    Vending = Vending.Machine(g) != null, Native = g }).ToList();
+                    Vending = Vending.Machine(g) != null, VendingPowered = Vending.Machine(g) != null && Vending.Powered(g), Native = g }).ToList();
             var sources = grids.Where(g => Storage.AutomaticSource(g, rules[g])).ToList();
             var parents = new HashSet<GameItem>(ignoredBodies);
             foreach (var grid in sources.Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())
@@ -102,10 +102,12 @@ namespace SmartStash
                     string hold = !Storage.Accessible(source, false) ? "来源上锁或无法访问" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "非己方物品，不搬运" :
                         ItemPinHelper.IsPinned(item) ? "物品已固定" : protectedIds.Contains(item.identifier) ? "全局保护清单" : parents.Contains(item) ? "保留参与整理的容器本体" : null;
                     int price = VendingMachineHelper.GetVendingPrice(item);
+                    ColdZone sourceCold = Fridge.Smart(source) ? Fridge.Zone(source) : ColdZone.None;
                     report.Items.Add(new RouteItem { Token = Storage.Key(source) + ":" + item.uniqueId, SourceKey = Storage.Key(source),
                         Facts = new FilterFacts { Id = item.identifier, Name = name, Types = types, Text = name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray()) },
                         HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount, Price = price, Multiplier = Vending.Multiplier(item, price),
                         ChillBonus = Fridge.Bonus(item, ColdZone.Chill), FreezeBonus = Fridge.Bonus(item, ColdZone.Freeze),
+                        SourceCold = sourceCold, ColdReady = Fridge.Ready(item, sourceCold),
                         Sellable = price > 0 && !HopperHelper.IsHopper(item), Native = new NativeSource { Item = item, Grid = source } });
                     yield return null;
                 }
@@ -128,6 +130,8 @@ namespace SmartStash
             if (source.Item.parentInventory != source.Grid || !GeneralHelper.IsItemEffectivelyOwned(source.Item) || ItemPinHelper.IsPinned(source.Item) ||
                 !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "来源物品状态已变化" };
             if (!Storage.Accessible(grid, true)) return new Placement { Reason = "位置上锁或无法访问" };
+            if (target.Vending && item.ColdReady && (!Vending.Powered(grid) || !Fridge.Ready(source.Item, item.SourceCold)))
+                return new Placement { Reason = "售货机缺电或冷藏加成已失效，保留成品" };
             if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "不能把容器放进自身" };
             requested = Math.Min(requested, source.Item.unitCount);
             if (requested <= 0) return new Placement { Reason = "来源数量已变化" };

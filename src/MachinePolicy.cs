@@ -16,5 +16,7 @@ namespace SmartStash
             if (item.IsGameItemType("FOOD") || item.IsGameItemType("WATER_RATION") || item.IsGameItemType("BREVAGE") || item.IsGameItemType("PROCESSED_FOOD") || item.IsGameItemType("TREAT")) return 1.5f;
             return price > 200 ? .25f : price >= 100 ? .5f : 1f;
         }
+        internal static bool Powered(GameInventory grid)
+        { GameItem machine = Machine(grid); return machine != null && MachineHelper.CanPower(machine); }
     }
 }

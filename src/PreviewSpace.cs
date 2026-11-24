@@ -23,7 +23,8 @@ namespace SmartStash
         {
             var grid = (GameInventory)target.Native;
             int added; stockAdds.TryGetValue(target.Key + "\n" + id, out added);
-            return added + grid.childItems.Where(i => i != null && i.parentInventory == grid && i.identifier == id).Sum(i => i.unitCount);
+            return added + grid.childItems.Where(i => i != null && i.parentInventory == grid && i.identifier == id).Sum(i =>
+            { int removed; sourceRemovals.TryGetValue(i, out removed); return Math.Max(0, i.unitCount - removed); });
         }
         private Placement Accepted(RouteItem item, RouteTarget target, int amount)
         {
@@ -47,6 +48,11 @@ namespace SmartStash
             {
                 report.Approximate = true;
                 return new Placement { Reason = "特殊槽位：无法精确预演，以下去向为保守估算；执行时由原生检查" };
+            }
+            if (grid.childItems.Any(i => i != null && sourceRemovals.ContainsKey(i)))
+            {
+                report.Approximate = true;
+                return new Placement { Reason = "此位置本轮取货后的格子与堆叠变化无法精确预演，补入数量以实际执行为准" };
             }
             List<Reservation> pending;
             if (!reservations.TryGetValue(grid, out pending)) reservations[grid] = pending = new List<Reservation>();

@@ -220,7 +220,7 @@ namespace SmartStash
             b.AddLabel("只选择游戏判定能获得本区加成的物品，不会把所有食品塞进来。需要供电，并由游戏在结算时施加加成。"); b.Last.SetTextColor(Muted);
             b.AddToggle("只收可增值物品（推荐）", Fridge.Smart(selected.Grid), on => { Fridge.SetSmart(selected.Grid, on); Persist(); Render(); });
             if (!Fridge.Smart(selected.Grid)) b.AddLabel("已关闭增值筛选；请在下方指定普通收纳类别。游戏自身的接收限制仍然生效。");
-            b.AddLabel("正确分区里的物品保留，不会直接拿去售货机补货；本区满了会尝试其它合适位置。"); b.Last.SetTextColor(Muted);
+            b.AddLabel("按 Tab 先取已加工成品补售货机，再补入待加工物品。售货机满、缺电或达到上限时，剩余成品留在冰箱保冷。"); b.Last.SetTextColor(Muted);
         }
         private static void VendingOptions(CustomUIBuilder b)
         {

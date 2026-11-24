@@ -83,6 +83,16 @@ internal static class PreviewTests
         total = 0; for (int i = 0; i < 6; i++) total += p.Put(Route(reserve), target, 5).Amount;
         Check(total == 3, "whole batch retains native source minimum despite per-transfer remove limit");
         Check(reserve.unitCount == 5 && reserve.parentInventory == sourceGrid, "native retained source stays untouched by preview");
+        sourceGrid = Grid(1, 1); var completed = Item("completed", 1);
+        Set(completed, typeof(GameItem), "<parentInventory>k__BackingField", sourceGrid);
+        Set(sourceGrid, typeof(GameGridInventory), "items", new List<GameItem> { completed });
+        grid = Grid(1, 1); report = new RouteReport(); p = new PreviewSpace(report);
+        var saleTarget = Target(grid); saleTarget.Key = "vending";
+        var coldTarget = Target(sourceGrid); coldTarget.Key = "cold";
+        Check(p.Put(Route(completed), saleTarget, 1).Amount == 1 && p.Existing(coldTarget, "completed") == 0, "preview counts exported cold stock as removed without changing native stock");
+        var refill = p.Put(Route(Item("raw", 1)), coldTarget, 1);
+        Check(refill.Amount == 0 && report.Approximate && refill.Reason.Contains("实际执行"), "freed-cell refill preview is explicitly conservative instead of claiming exact native occupancy");
+        Check(completed.unitCount == 1 && completed.parentInventory == sourceGrid && sourceGrid.childItems.Count == 1, "cold export preview never detaches actual fridge contents");
         return checks;
     }
 }
