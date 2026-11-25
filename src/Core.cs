@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.8.3 已启用；合并店内物品查询，区域设置可查看上次未搬原因。");
+            Log("v0.8.4 已启用；内嵌背包窗口锁不再阻止归仓，实际容器锁仍生效。");
         }
         public void OnDisable()
         {

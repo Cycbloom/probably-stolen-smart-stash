@@ -204,7 +204,7 @@ namespace SmartStash
             while (p != null)
             {
                 if (++depth > 64 || !GeneralHelper.IsItemEffectivelyOwned(p) ||
-                    (p.contentWindow != null && p.contentWindow.isLocked) ||
+                    (p.contentWindow != null && p.contentWindow.isLocked && !EmbeddedBackpack(p)) ||
                     (p.IsTag("LOCKED_CONTAINER_TAG") && p.GetTagReadonly("LOCK_STATUS").GetBool())) return false;
                 GameInventory parentGrid = p.parentInventory;
                 if (parentGrid == null) break;
@@ -212,6 +212,18 @@ namespace SmartStash
                 p = parentGrid.GetParentItem();
             }
             return true;
+        }
+        private static bool EmbeddedBackpack(GameItem item)
+        {
+            if (!(item.IsTag("BACKPACK_TAG") || item.IsTag("backpack") || item.IsGameItemType("BACKPACK_TAG"))) return false;
+            var slot = item.parentInventory as GameSlotInventory;
+            var body = item.contentWindow == null ? null : item.contentWindow.childElement as GraphNodeStorage;
+            if (slot == null || !slot.stealUI || slot.childItem != item || body == null || !slot.children.Contains(body)) return false;
+            // stealUI locks the old standalone window while exposing the same content under the slot.
+            // Require that actual public graph link, and never reinterpret a physical lock as UI state.
+            TagState state;
+            if (item.modifiedState.dict.TryGetValue(LockHelper.LOCK_STATUS, out state) && state.GetBool()) return false;
+            return !item.modifiedState.dict.TryGetValue(SecuredContainerHelper.LOCK_TYPE, out state) || string.IsNullOrEmpty(state.GetString());
         }
         internal static List<GameInventory> Collect()
         {

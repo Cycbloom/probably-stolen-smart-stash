@@ -1,4 +1,4 @@
-# 特殊位置规则核对（0.8.3）
+# 特殊位置规则核对（0.8.4）
 
 核对对象为本机 0.46D 的 Assembly-CSharp.dll，通过 Cecil 检查游戏原生方法，不分发反编译代码。以下为实现依据。
 
@@ -56,11 +56,15 @@ WineHelper.InitWineBottle 创建的酿造原料格使用 ingredients 角色，�
 
 核对本机 SmartInventoryArrange.NativeSmartMenu.IsCurrent 后发现其依赖 PixelWindow.childElement 与自己的菜单根对象相同。归仓菜单不再替换根对象或包裹原网格，而是事务性扩充既有网格的行数组，使用原生 AttachPos 加入自己的按钮，重开前仅移除该按钮及末尾空槽；原有行与点击引用不变。新行复制原生按钮内边距，并沿用行高、宽度与网格间距。此兼容修复已通过原生托管网格数据检查，实际鼠标点击与视觉间距尚未实机复查。
 
-## 第三方背包设施（待实机验收）
+## 第三方背包设施与原生内嵌窗口
 
-核对 Workshop 3832013611 的 BackpackSlotMod 1.7.5：挂钩通过独立 backpackRackInv 槽存放背包，背包仍保留自身 uniqueId、内容窗口与 parentInventory 链；模组向 EmporiumEntry.GetAllItems、GetAllOwnedItems 及 PlayerStore.FindAllItem 追加设施内物品。用户确认同一个已允许拿出的包取下可归仓、挂上不搬；当前证据尚未定位实际运行时在收集、访问检查或原生接收阶段的具体拒绝原因。
+核对 Workshop 3832013611 的 BackpackSlotMod 1.7.5：挂钩通过独立 backpackRackInv 槽存放背包，背包仍保留自身 uniqueId、内容窗口与 parentInventory 链；模组向 EmporiumEntry.GetAllItems、GetAllOwnedItems 及 PlayerStore.FindAllItem 追加设施内物品。用户确认同一个已允许拿出的包取下可归仓、挂上不搬，0.8.3 的反馈明确为来源上锁或无法访问。
 
-归仓不直接访问该模组私有字段，不绑定其 DLL；仅合并原生公开 GetAllItems 与 GetAllOwnedItems(false, false) 结果作为兼容补充，去重后仍通过原有所有权、动作、固定及原生搬运检查。挂钩本体、背包本体不通过本次改动搬走。新增区域反馈用于区分未扫描到、未作为拿出来源、保护、接收失败。离线托管测试证明补充发现及挂载前后配置稳定，不代表已实机修复该故障。
+根因：挂钩创建 GameSlotInventory(3, 3, stealUI: true, isUIDown: false)。原生 GameSlotInventory.UncheckedAccept 把背包 contentWindow.childElement 保存在 stolenUI、迁移渲染父级，然后调用原窗口 Lock；Expel 时恢复并 Unlock。这是防止原独立窗口重复打开的显示状态，不表示内嵌库存禁止操作。0.8.3 的 Accessible 无条件拒绝 isLocked 窗口，因此误拦截。
+
+0.8.4 只在背包标签成立、parentInventory 为 stealUI 槽、slot.childItem 仍是该包、原窗口 childElement 确实出现在 slot.children 中时识别内嵌状态。使用原生公开存储图确认引用，不反射 stolenUI、不绑定第三方 DLL，不调用 Unlock 或改写锁字段。存在真实 LOCK_STATUS=true 或非空 LOCK_TYPE 时不使用此例外；源/目标库存锁、上层锁及所有权检查也原样保留。非背包容器不获得此例外。
+
+店内查询合并保留，背包 ID 与两个动作授权不变，挂钩与背包本体不搬走。新增回归在托管对象设置原生相同窗口锁与内容引用，验证旧检查失败、修复后允许访问及真实锁仍阻止；实际堆叠搬运仍待游戏内复测。
 
 ## 验证范围
 
