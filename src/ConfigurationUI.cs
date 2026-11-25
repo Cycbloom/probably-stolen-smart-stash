@@ -88,7 +88,7 @@ namespace SmartStash
         private static void Areas(CustomUIBuilder b)
         {
             b.AddHeader("选择参与归仓的位置");
-            b.AddLabel("允许放入、允许拿出分别设置，默认都关闭。柜台、背包、箱子、冰箱和售货机均需明确启用。"); b.Last.SetTextColor(Muted);
+            b.AddLabel("放入、拿出分别控制。专用区域有初始预设；普通箱柜保持关闭，手动设置优先。"); b.Last.SetTextColor(Muted);
             b.BeginGrid(3, 260, 102, 10);
             foreach (var entry in entries.Where(e => e.Access.Insert || e.Access.Remove)) AreaCard(b, entry);
             b.End();

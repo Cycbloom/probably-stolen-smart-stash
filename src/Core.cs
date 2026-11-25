@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.7.0 已启用；修复菜单兼容、完整名称匹配与机器加工优先。");
+            Log("v0.8.0 已启用；专用区域初始预设，手动动作设置优先。");
         }
         public void OnDisable()
         {

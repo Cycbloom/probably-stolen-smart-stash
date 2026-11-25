@@ -40,7 +40,39 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); ProcessingPriority(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); InitialAccess(); ProcessingPriority(); return checks;
+    }
+    private static void InitialAccess()
+    {
+        var fridge = AreaAccess.Initial(true, false, false);
+        var vending = AreaAccess.Initial(false, true, false);
+        var output = AreaAccess.Initial(false, false, true);
+        var ordinary = AreaAccess.Initial(false, false, false);
+        Check(fridge.Insert && fridge.Remove, "smart fridge preset enables refill and finished export together");
+        Check(vending.Insert && !vending.Remove, "vending preset only enables stock insertion");
+        Check(!output.Insert && output.Remove, "production output preset only enables product collection");
+        Check(!ordinary.Insert && !ordinary.Remove, "ordinary inventories and unconfigured machine inputs stay disabled");
+        Check(!AreaAccess.Initial(false, true, true).Remove, "vending identity never defaults to removal even with output role");
+        foreach (var preset in new[] { fridge, vending, output, ordinary })
+        {
+            var initial = AreaAccess.Resolve(null, preset);
+            Check(initial.Insert == preset.Insert && initial.Remove == preset.Remove, "only missing saved choice adopts location preset");
+            for (int bits = 0; bits < 4; bits++)
+            {
+                var saved = new AreaAccess { Insert = (bits & 1) != 0, Remove = (bits & 2) != 0 };
+                var resolved = AreaAccess.Resolve(saved.Serialize(), preset);
+                Check(resolved.Insert == saved.Insert && resolved.Remove == saved.Remove, "manual action combination overrides every preset, including both explicitly off");
+            }
+            foreach (string broken in new[] { "", "broken", "v1~1", "v1~true~true" })
+            {
+                var denied = AreaAccess.Resolve(broken, preset);
+                Check(!denied.Insert && !denied.Remove, "malformed saved choice fails closed rather than reopening preset actions");
+            }
+        }
+        var separate = AreaAccess.Resolve(null, fridge); separate.Insert = false;
+        Check(fridge.Insert && fridge.Remove && separate.Remove, "editing one area never changes preset or other action");
+        var restored = AreaAccess.Resolve(separate.Serialize(), fridge);
+        Check(!restored.Insert && restored.Remove, "manually disabled refill remains disabled while export stays on");
     }
     private static void ProcessingPriority()
     {

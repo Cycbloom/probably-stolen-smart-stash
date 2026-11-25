@@ -126,7 +126,12 @@ namespace SmartStash
         internal static void SaveProtected(IEnumerable<string> ids)
         { SaveSetting("protected_ids", Codec.List(ids.Distinct())); }
         internal static AreaAccess Access(GameInventory grid)
-        { string key = Key(grid); return key == null ? new AreaAccess() : AreaAccess.Parse(ModHelper.GetModData(Core.Id, "access:" + key, "")); }
+        {
+            string key = Key(grid); if (key == null) return new AreaAccess();
+            string saved = ModHelper.GetModData(Core.Id, "access:" + key, null);
+            var preset = saved == null ? AreaAccess.Initial(Fridge.Smart(grid), Vending.Machine(grid) != null, MachineAreas.Output(grid)) : null;
+            return AreaAccess.Resolve(saved, preset);
+        }
         internal static void SaveAccess(GameInventory grid, AreaAccess access)
         {
             string key = Key(grid);

@@ -1,6 +1,6 @@
 namespace SmartStash
 {
-    // Explicit user permissions, independent of category filters and legacy in/out flags.
+    // Saved action choices override presets, independently of category and legacy in/out flags.
     internal sealed class AreaAccess
     {
         internal bool Insert, Remove;
@@ -10,6 +10,13 @@ namespace SmartStash
             var p = (raw ?? "").Split('~');
             if (p.Length != 3 || p[0] != "v1" || (p[1] != "0" && p[1] != "1") || (p[2] != "0" && p[2] != "1")) return new AreaAccess();
             return new AreaAccess { Insert = p[1] == "1", Remove = p[2] == "1" };
+        }
+        internal static AreaAccess Initial(bool smartFridge, bool vending, bool output)
+        { return new AreaAccess { Insert = smartFridge || vending, Remove = !vending && (smartFridge || output) }; }
+        internal static AreaAccess Resolve(string saved, AreaAccess preset)
+        {
+            if (saved != null) return Parse(saved);
+            return new AreaAccess { Insert = preset != null && preset.Insert, Remove = preset != null && preset.Remove };
         }
         internal string Label { get { return Insert ? (Remove ? "允许放入、拿出" : "只允许放入") : Remove ? "只允许拿出" : "未参与归仓"; } }
     }
