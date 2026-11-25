@@ -10,8 +10,14 @@ namespace SmartStash
         {
             return allowRemove && !vending && (!machine || outputOnly || fridge);
         }
-        internal static bool CanTarget(AreaAccess access, bool assigned, bool fridge, bool vending, bool stockEnabled)
-        { return access.Insert && (assigned || fridge || (vending && stockEnabled)); }
+        internal static bool CanTarget(AreaAccess access, bool assigned, bool fridge, bool vending, bool stockEnabled, bool processing = false)
+        { return access.Insert && (vending ? stockEnabled : assigned || fridge || processing); }
+        internal static Rule EffectiveRule(Rule rule, bool automatic)
+        {
+            var copy = Rule.Parse(rule.Serialize());
+            if (!copy.Input && automatic) copy.Receive = new FilterNode { Kind = "all" };
+            return copy;
+        }
         internal static bool Accepts(RouteItem item, RouteTarget area)
         { return !(area.ProcessingInput && item.OutputMachine != null && object.ReferenceEquals(item.OutputMachine, area.InputMachine)) &&
             (area.Cold == ColdZone.None || Fridge.Bonus(item, area.Cold) > 0) && !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
@@ -70,7 +76,8 @@ namespace SmartStash
             var processing = areas.Where(a => a.ProcessingInput && !a.Vending && a.Cold == ColdZone.None).ToList();
             foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
                 foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, processing, space), space, options, false)) yield return receipt;
-            foreach (var receipt in Routing.Run(items.Where(i => !i.ColdReady).ToList(), areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
+            if (options.Enabled)
+                foreach (var receipt in Routing.Run(items.Where(i => !i.ColdReady).ToList(), areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
             var stores = areas.Where(a => !a.Vending && !a.ProcessingInput && a.Cold == ColdZone.None).ToList();
             foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
             {

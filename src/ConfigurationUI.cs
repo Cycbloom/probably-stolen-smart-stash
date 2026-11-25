@@ -21,7 +21,7 @@ namespace SmartStash
         private static List<InventoryEntry> entries;
         private static InventoryEntry selected;
         private static string view;
-        private static bool moreTypes, picking, tooltipDisabled, smoke;
+        private static bool moreTypes, picking, tooltipDisabled, smoke, renderPending;
         private static FilterNode pickGroup;
         private static bool pickProtected;
         private static int pickFrame;
@@ -110,11 +110,13 @@ namespace SmartStash
         }
         private static string Purpose(InventoryEntry entry)
         {
+            if (!smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null)
+                return "售货机 · " + (entry.Access.Insert ? "收益优先补货" : "补货暂停") + (entry.Rule.Input ? "（已限定类别）" : "");
             if (!entry.Access.Insert) return entry.Access.Label;
             if (!smoke && entry.Grid != null)
             {
                 if (Fridge.Smart(entry.Grid)) return Fridge.Name(Fridge.Zone(entry.Grid)) + " · 只收可增值物品" + (entry.Rule.Input ? "（已限定类别）" : "");
-                if (Vending.Machine(entry.Grid) != null) return "售货机 · 自动收益补货" + (entry.Rule.Input ? "（已限定类别）" : "");
+                if (MachineAreas.Input(entry.Grid)) return "加工优先 · " + (entry.Rule.Input ? AreaFilters.Purpose(entry.Rule, TypeName) : "按游戏规则自动补料");
             }
             return AreaFilters.Purpose(entry.Rule, TypeName);
         }
@@ -125,28 +127,34 @@ namespace SmartStash
             b.BeginRow(10, TextAnchor.MiddleLeft).AddButton("‹ 所有储藏区", () => { StopPick(); view = "areas"; Render(); }); ButtonStyle(b.Last, 160, 34);
             b.AddHeader(entry.Name); b.End();
             bool fridge = !smoke && Fridge.Zone(entry.Grid) != ColdZone.None;
+            bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
+            bool processing = !smoke && entry.Grid != null && MachineAreas.Input(entry.Grid);
             if (fridge) b.AddLabel("冰箱需要补料并出成品时，请同时勾选下面两个开关。");
             b.BeginRow(20, TextAnchor.MiddleLeft);
-            b.AddToggle(fridge ? "允许放入（补料）" : "允许放入", entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
+            b.AddToggle(machine ? "允许放入（自动补货）" : fridge || processing ? "允许放入（补料）" : "允许放入", entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
             bool removeSupported = smoke || Storage.RemoveSupported(entry.Grid);
             b.AddToggle(removeSupported ? (fridge ? "允许拿出（成品出货）" : "允许拿出") : "允许拿出（此位置不支持）", removeSupported && entry.Access.Remove, on => { StopPick(); entry.Access.Remove = on; PersistAccess(); });
             if (!removeSupported) b.Last.SetInteractable(false);
             b.End();
             b.AddLabel("当前设置：" + Purpose(entry)); b.Last.SetTextColor(Accent);
-            if (!entry.Access.Insert)
+            if (!entry.Access.Insert && !machine)
             {
                 b.AddLabel("放入已关闭，智能归仓不会向这里放东西。开启后可选择收纳类别或使用专用规则。"); b.Last.SetTextColor(Muted);
                 if (entry.Access.Remove) b.AddLabel(!smoke && Fridge.Smart(entry.Grid) ? "当前只开启了拿出：成品按需出货，其余保冷。开启允许放入后，也会自动补料。" : "只允许从这里拿出物品，自动寻找已经允许放入的合适位置。");
                 return;
             }
-            bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
             ColdZone zone = !smoke && entry.Grid != null ? Fridge.Zone(entry.Grid) : ColdZone.None;
-            bool special = machine || zone != ColdZone.None;
-            if (!smoke && MachineAreas.Input(entry.Grid)) b.AddLabel("接收优先级：机器加工优先，放不下或原生规则不接收时再去售货机、普通储藏区。");
+            bool special = machine || processing || zone != ColdZone.None;
             b.BeginRow(14, TextAnchor.UpperLeft);
             b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
             if (machine) VendingOptions(b);
             if (zone != ColdZone.None) FridgeOptions(b, zone);
+            if (processing)
+            {
+                b.AddHeader("加工优先 · 自动补料");
+                b.AddLabel("先尝试这里，放不下或游戏不接收时，再去售货机和普通储藏区。默认按游戏规则接收原料，无需再选类别。");
+                b.AddLabel("从已允许拿出的区域取料；即使原料已放在对应的日用品或材料区，也会优先补进这里。现有类别限制和右侧排除项仍然生效。"); b.Last.SetTextColor(Muted);
+            }
             if (special)
             {
                 b.AddButton(rule.Input ? "取消类别限制（保留排除项）" : "限定接收类别…（可选）", () =>
@@ -206,7 +214,7 @@ namespace SmartStash
             }
             b.End();
             b.BeginPanel(270, -1, TextAnchor.UpperLeft, 12, 10, "exclude");
-            b.AddHeader("这些物品不要放进来");
+            b.AddHeader(machine ? "这些物品不要上架" : "这些物品不要放进来");
             b.AddLabel("例如：收日用品，但不收电池。这里只排除此区域，不影响其它储藏区。"); b.Last.SetTextColor(Muted);
             FilterNode reject = AreaFilters.Simple(rule.Negative);
             if (reject != null && reject.Kind == "all" && reject.Children.Count == 0) reject = null;
@@ -225,12 +233,23 @@ namespace SmartStash
                 ButtonStyle(b.Last, 230, 32);
             }
             b.End().End();
-            b.AddLabel("已放对的物品保持原位；放错的会自动归类。同种物品尽量集中，空间不足则保留原处。"); b.Last.SetTextColor(Muted);
+            b.AddLabel("可加工原料优先补进已启用的加工区；普通物品已放对则保持原位。同种物品尽量集中，空间不足则保留原处。"); b.Last.SetTextColor(Muted);
         }
         private static void PersistAccess()
         {
-            if (!smoke) Storage.SaveAccess(selected.Grid, selected.Access);
-            status.SetText("已保存 · " + selected.Name + "：" + selected.Access.Label); Render();
+            if (!IsOpen || selected == null) return;
+            try
+            {
+                if (!smoke) { Storage.SaveAccess(selected.Grid, selected.Access); selected.Access = Storage.Access(selected.Grid); }
+                status.SetText("已保存 · " + selected.Name + "：" + selected.Access.Label);
+            }
+            catch (Exception e)
+            {
+                if (!smoke) selected.Access = Storage.Access(selected.Grid);
+                status.SetText("开关未保存：" + e.Message); Core.Warn("归仓动作保存失败：" + e);
+            }
+            // Let the native toggle finish its event before replacing its UI hierarchy.
+            renderPending = true;
         }
         private static void FridgeOptions(CustomUIBuilder b, ColdZone zone)
         {
@@ -244,7 +263,8 @@ namespace SmartStash
         private static void VendingOptions(CustomUIBuilder b)
         {
             b.AddHeader("售货机 · 收益优先补货");
-            b.AddLabel(Settings.VendingEnabled ? "售货机使用一套专用补货设置，与游戏模组设置中的参数同步。同种达到上限就停止，不清空机内存货。" : "售货机自动补货开关已关闭，可在游戏模组设置中开启。");
+            if (!selected.Access.Insert) { b.AddLabel("自动补货已暂停。开启上方允许放入后生效；补货参数和排除物品仍可在这里设置。"); b.Last.SetTextColor(Muted); }
+            b.AddLabel(Settings.VendingEnabled ? "从已允许拿出的区域按收益补货。售货机使用一套设置，与游戏模组设置中的参数同步；同种达到上限就停止，不清空机内存货。" : "售货机自动补货开关已关闭，可在游戏模组设置中开启。");
             var stock = Settings.StockSnapshot();
             StockSlider(b, "低成交率物品每种上限（0=不限）", stock.LowCap, 9, (s, v) => s.LowCap = v);
             StockSlider(b, "高成交率物品每种上限（0=不限）", stock.HighCap, 9, (s, v) => s.HighCap = v);
@@ -378,8 +398,10 @@ namespace SmartStash
         }
         internal static void Tick()
         {
-            if (window == null || smoke) return;
-            if (!IsOpen || owner != EmporiumEntry.Instance || save != PlayerStore.Instance || wasStore != Storage.InStore) { Close(); return; }
+            if (window == null) return;
+            if (!IsOpen || (!smoke && (owner != EmporiumEntry.Instance || save != PlayerStore.Instance || wasStore != Storage.InStore))) { Close(); return; }
+            if (renderPending) { renderPending = false; Render(); }
+            if (smoke) return;
             if (!picking) return;
             if (Input.GetKeyDown(KeyCode.Escape) || KeyBindHelper.GetKeyDown("secondary_click")) { StopPick(); Render(); return; }
             if (ItemTooltipHandler.current != null) ItemTooltipHandler.current.Disable();
@@ -399,7 +421,7 @@ namespace SmartStash
         }
         internal static void ReportChanged() { if (IsOpen && view == "result") Render(); }
         internal static void Close() { StopPick(); var old = window; Clear(); if (old != null && old.IsAlive) old.Close(); }
-        private static void Clear() { StopPick(); window = null; host = null; status = null; entries = null; selected = null; owner = null; save = null; smoke = false; icons.Clear(); }
+        private static void Clear() { StopPick(); window = null; host = null; status = null; entries = null; selected = null; owner = null; save = null; smoke = false; renderPending = false; icons.Clear(); }
         internal static void Notice(string text)
         { Core.Warn(text); if (CustomUIManager.Instance != null) CustomUIManager.Window(Core.Id + ".notice", "智能归仓", CustomUIManager.LAYER_OVERLAY).SetSize(620, 240).Center().AddLabel(text).AddCloseButton(null, "close").Show(); }
 #if UI_SMOKE

@@ -13,7 +13,8 @@ namespace SmartStash
     internal static class CategoryGroups
     {
         internal static readonly CategoryGroup[] All = {
-            new CategoryGroup("日用品", "HOUSEHOLD_GOOD", "STORAGE"),
+            new CategoryGroup("日用品", "HOUSEHOLD_GOOD"),
+            new CategoryGroup("储藏容器", "STORAGE"),
             new CategoryGroup("食物饮料", "FOOD", "FRESH_FOOD", "PROCESSED_FOOD", "TREAT", "BREVAGE", "WATER", "WATER_RATION", "ALCOHOL"),
             new CategoryGroup("药品医疗", "MEDICAL", "MEDICAL_TOOL"),
             new CategoryGroup("材料", "MATERIAL", "BASIC_MATERIAL", "REFINED_MATERIAL"),

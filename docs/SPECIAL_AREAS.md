@@ -1,4 +1,4 @@
-# 特殊位置规则核对（0.8.0）
+# 特殊位置规则核对（0.8.1）
 
 核对对象为本机 0.46D 的 Assembly-CSharp.dll，通过 Cecil 检查游戏原生方法，不分发反编译代码。以下为实现依据。
 
@@ -32,7 +32,7 @@ Smart Stash 只调用上述只读的资格方法，并检查原生接收条件�
 
 ## 售货机
 
-- GetVendingInventory 本身只是调用 MachineHelper.GetBodyStorage(item, 1)，不会验证父物品是否是售货机。识别必须同时要求 VENDING_MACHINE_TAG，避免把冰箱等其它机器误认。
+- GetVendingInventory 本身只是调用 MachineHelper.GetBodyStorage(item, 1)，不会验证父物品是否是售货机；原生 VendingMachine 创建流程也不设置 VENDING_MACHINE_TAG。改为对照 EmporiumEntry.Instance.vendingMachineElement.childItem 与该物品 GetVendingInventory 的实际引用，既能识别原生售货机，也不会把冰箱同位置格子或其它售货机槽位误认。
 - GetVendingPrice 读取原生 GetCurrentValue，实际放入由 GraphUtils.TryAcceptAll 及游戏原生接收回调检查，包括售货黑名单、拥有权、违禁品、容器及机器限制。
 - 本次保留已有收益排序分数和同类数量上限算法；分数是补货启发式，不是承诺成交概率或实际利润。游戏 GetSaleChance 还含价格曲线等因素。
 - 售货机只有一套随存档保存的低/高系数上限、绝对分数及相对分数下界，专用页面与游戏模组设置读写相同数据；不存在逐台覆盖，补货开关仍优先。这些参数不改变游戏售价。
@@ -42,10 +42,12 @@ Smart Stash 只调用上述只读的资格方法，并检查原生接收条件�
 
 MachineFurnace.CreateMachineInventoryWindow 使用原生 MachineryPanel.role 标记 module、input、output 分区，实际库存可能包在 MachineryIntake 内。MachineAreas 通过公开 Panels 与 CollectStorage 对照实际库存引用，使用 input/output 角色识别，不再仅以 IsInsertLocked 推断熔炉输出。原生工作输入和模组槽仍不作为普通取货位置。
 
-已明确授权的加工原料区先尝试接收符合分类的物品，再处理普通售货与收纳；仍由原生接收规则与空间限制决定是否成功。本机输出不会回到本机输入，另一台已启用机器可以接收。
+WineHelper.InitWineBottle 创建的酿造原料格使用 ingredients 角色，接受 WINE_INGREDIENT_TAG 或 WINE_YEAST_TAG；容器本身为 HOUSEHOLD_GOOD，不是 MACHINE。加工识别同时支持 input 与 ingredients，不能仅靠父物品机器大类判断；工作输入的拿出保护同样覆盖酿造格。
+
+已明确授权放入的加工原料区先尝试接收，再处理普通售货与收纳；未设置类别时自动按原生规则筛选，已有类别限制和排除仍保留。普通日用品区已经匹配不阻止向加工区补料，但源日用品区仍须允许拿出。满仓或拒收后才进入普通收纳，不把本机输出回灌本机输入，另一台已启用机器可以接收。自动补料不调用开始发酵或其它机器启动回调。
 
 核对本机 SmartInventoryArrange.NativeSmartMenu.IsCurrent 后发现其依赖 PixelWindow.childElement 与自己的菜单根对象相同。归仓菜单不再替换根对象或包裹原网格，而是事务性扩充既有网格的行数组，使用原生 AttachPos 加入自己的按钮，重开前仅移除该按钮及末尾空槽；原有行与点击引用不变。新行复制原生按钮内边距，并沿用行高、宽度与网格间距。此兼容修复已通过原生托管网格数据检查，实际鼠标点击与视觉间距尚未实机复查。
 
 ## 验证边界
 
-自动检查使用游戏原生资格方法和托管对象，不读取存档，不启动游戏。覆盖冷藏、冷冻、烈酒、拒收、所有权、两个区共享冷藏效果、成品特性资格、先取成品再补料、满仓/缺电/排除/上限/分数阻止出货、全局保护和售货机共享上限调整。预览不重建原生取货后的格子与堆叠，在这种补料情况下标为保守估计、以实际执行为准。原生窗口布局、参数保存与读取、真实堆叠搬运、供电和过夜结算仍需在游戏内验收。
+自动检查使用游戏原生资格方法和托管对象，不读取存档，不启动游戏。覆盖冷藏、冷冻、烈酒、拒收、所有权、两个区共享冷藏效果、成品特性资格、先取成品再补料、满仓/缺电/排除/上限/分数阻止出货、全局保护、售货机共享上限调整及日用品酵母优先补料。动作保存通过临时内存 PlayerStore 调用原生 ModHelper 验证，结束恢复单例，不触碰真实存档。预览不重建原生取货后的格子与堆叠，在这种补料情况下标为保守估计、以实际执行为准。原生窗口布局、点击开关、真实存档重开、堆叠搬运、供电和过夜结算仍需在游戏内验收。

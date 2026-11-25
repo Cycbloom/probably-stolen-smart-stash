@@ -77,9 +77,9 @@ namespace SmartStash
             var rules = new Dictionary<GameInventory, Rule>();
             foreach (var grid in grids) { rules[grid] = Storage.Read(grid); yield return null; }
             var access = grids.ToDictionary(g => g, Storage.Access);
-            var targets = grids.Where(g => AreaPolicy.CanTarget(access[g], rules[g].Input, Fridge.Smart(g), Vending.Machine(g) != null, report.Options.Enabled))
-                .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = EffectiveRule(g, rules[g]),
-                    Fallback = !Fridge.Smart(g) && Vending.Machine(g) == null && rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
+            var targets = grids.Where(g => AreaPolicy.CanTarget(access[g], rules[g].Input, Fridge.Smart(g), Vending.Machine(g) != null, report.Options.Enabled, MachineAreas.Input(g)))
+                .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = AreaPolicy.EffectiveRule(rules[g], Fridge.Smart(g) || Vending.Machine(g) != null || MachineAreas.Input(g)),
+                    Fallback = !MachineAreas.Input(g) && !Fridge.Smart(g) && Vending.Machine(g) == null && rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
                     Cold = Fridge.Smart(g) ? Fridge.Zone(g) : ColdZone.None,
                     ProcessingInput = MachineAreas.Input(g), InputMachine = MachineAreas.Input(g) ? g.GetParentItem() : null,
                     Vending = Vending.Machine(g) != null, VendingPowered = Vending.Machine(g) != null && Vending.Powered(g), Native = g }).ToList();
@@ -117,12 +117,6 @@ namespace SmartStash
             StockOptions options = report.Options;
             IRouteSpace space = report.Preview ? (IRouteSpace)new PreviewSpace(report) : new LiveSpace();
             foreach (Receipt receipt in AreaPolicy.Sort(report.Items, targets, space, options)) yield return receipt;
-        }
-        private static Rule EffectiveRule(GameInventory grid, Rule rule)
-        {
-            var copy = Rule.Parse(rule.Serialize());
-            if (!copy.Input && (Fridge.Smart(grid) || Vending.Machine(grid) != null)) copy.Receive = new FilterNode { Kind = "all" };
-            return copy;
         }
     }
     internal sealed class LiveSpace : IRouteSpace

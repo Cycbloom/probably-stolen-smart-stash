@@ -70,15 +70,34 @@ internal static class SpecialNativeTests
         Check(Fridge.Zone(chill) == ColdZone.Chill && Fridge.Zone(freeze) == ColdZone.Freeze, "native inventory references distinguish fridge zones without stored index guesses");
         Check(VendingMachineHelper.GetVendingInventory(machine) == chill && Vending.Machine(chill) == null, "fridge first grid is not misidentified as vending despite identical native body position");
         machine.modifiedState.dict.Remove("FRIDGE_TAG");
+        Check(!machine.IsTag("VENDING_MACHINE_TAG") && Vending.Machine(chill, machine) == machine && Vending.Machine(freeze, machine) == null, "installed native vending stock is recognized without unused vending tag, other compartment is rejected");
         machine.modifiedState.dict.Add("VENDING_MACHINE_TAG", new TagState("VENDING_MACHINE_TAG", "Vending") { valueEnabled = true });
-        Check(Vending.Machine(chill) == machine && Vending.Machine(freeze) == null && Fridge.Zone(chill) == ColdZone.None, "vending requires correct tag and stock grid, not another compartment");
+        Check(Vending.Machine(chill, null) == null && Fridge.Zone(chill) == ColdZone.None, "tag alone cannot identify an uninstalled machine or confuse it with fridge");
         Check(!Vending.Powered(chill), "native power query rejects vending with no battery slot without consuming power");
+        var storeField = typeof(PlayerStore).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousStore = storeField.GetValue(null); int previousRevision = Storage.Revision;
+        var testStore = (PlayerStore)FormatterServices.GetUninitializedObject(typeof(PlayerStore)); testStore.modData = new Dictionary<string, string>();
+        chill.identifier = "smartstash-test-vending";
+        try
+        {
+            storeField.SetValue(null, testStore);
+            Storage.SaveAccess(chill, new AreaAccess { Insert = true });
+            var enabled = Storage.Access(chill);
+            Check(enabled.Insert && !enabled.Remove, "native mod-data write/read persists allow-insert independently");
+            Check(AreaPolicy.CanTarget(enabled, false, false, Vending.Machine(chill, machine) != null, true), "enabled vending becomes an automatic restock target without ordinary category configuration");
+            Storage.SaveAccess(chill, new AreaAccess());
+            var disabled = Storage.Access(chill);
+            Check(!disabled.Insert && !disabled.Remove && !AreaPolicy.CanTarget(disabled, false, false, true, true), "disabling restock persists and removes vending target");
+            Storage.SaveAccess(chill, new AreaAccess { Insert = true });
+            Check(Storage.Access(chill).Insert && testStore.modData.Count == 1, "re-enabling same vending area updates stable action key rather than creating another record");
+        }
+        finally { storeField.SetValue(null, previousStore); Storage.Revision = previousRevision; }
         Check(Storage.IsContainerBody(Item("bag", "STORAGE")) && Storage.IsContainerBody(Item("machine", "MACHINE")), "container infrastructure remains protected even when its actions are disabled");
         Check(!Storage.IsContainerBody(Item("gun", "WEAPON")), "unselected weapon attachment slots do not protect all weapon bodies");
         var furnace = Item("furnace", "MACHINE");
         var panels = new List<MachineryPanel>();
         var inventories = new List<GameGridInventory>();
-        foreach (string role in new[] { "module", "input", "output" })
+        foreach (string role in new[] { "module", "input", "output", "ingredients" })
         {
             var inventory = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
             Field(inventory, typeof(GameInventory), "<parent>k__BackingField", furnace);
@@ -96,6 +115,10 @@ internal static class SpecialNativeTests
         Check(MachineAreas.Input(inventories[1]) && MachineAreas.Output(inventories[2]) && !MachineAreas.Output(inventories[0]), "native panel roles distinguish wrapped furnace input, output, and module inventories");
         Check(!inventories[2].IsInsertLocked() && Storage.RemoveSupported(inventories[2]), "unlocked furnace output still supports removal by native output role");
         Check(!Storage.RemoveSupported(inventories[1]) && !Storage.RemoveSupported(inventories[0]), "machine input and module bays do not gain removal permission from output support");
+        furnace.itemTypes.Clear(); furnace.itemTypes.Add("HOUSEHOLD_GOOD");
+        Check(MachineAreas.Input(inventories[3]) && MachineAreas.Label(MachineAreas.Role(inventories[3])) == "酿造原料区", "native ingredients role is processing even when owner is a household wine bottle rather than MACHINE");
+        Check(!Storage.RemoveSupported(inventories[3]) && !Storage.RemoveSupported(inventories[1]), "household processing containers cannot have their working ingredients drained");
+        Check(!MachineAreas.Input(inventories[0]) && !MachineAreas.Input(inventories[2]), "processing recognition leaves module and output bays out of refill priority");
         var menu = (GridPixelElement)FormatterServices.GetUninitializedObject(typeof(GridPixelElement));
         Field(menu, typeof(GridPixelElement), "gridWidth", 1); Field(menu, typeof(GridPixelElement), "gridHeight", 3);
         var originalRows = new PixelElement[] {

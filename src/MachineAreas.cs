@@ -18,11 +18,11 @@ namespace SmartStash
             }
             return "";
         }
-        internal static bool Input(GameInventory grid) { return Role(grid) == "input"; }
+        internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients"; }
         internal static bool Output(GameInventory grid) { return Role(grid) == "output"; }
         internal static string Label(string role)
         {
-            switch (role) { case "input": return "加工原料区"; case "output": return "产物输出区"; case "module": return "模组区"; case "power": return "电源区"; default: return ""; }
+            switch (role) { case "input": return "加工原料区"; case "ingredients": return "酿造原料区"; case "output": return "产物输出区"; case "module": return "模组区"; case "power": return "电源区"; default: return ""; }
         }
     }
 }

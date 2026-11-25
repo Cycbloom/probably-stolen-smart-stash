@@ -22,9 +22,11 @@ internal static class RoutingTests
     {
         internal Dictionary<string, int> Free = new Dictionary<string, int>();
         internal Dictionary<string, int> Stock = new Dictionary<string, int>();
+        internal HashSet<string> Rejected = new HashSet<string>();
         internal bool CreditSources;
         public Placement Put(RouteItem item, RouteTarget target, int requested)
         {
+            if (Rejected.Contains(target.Key + ":" + item.Facts.Id)) return new Placement { Reason = "原生条件拒收" };
             int n; Free.TryGetValue(target.Key, out n); n = Math.Min(n, requested); Free[target.Key] -= n;
             string key = target.Key + ":" + item.Facts.Id; int existing; Stock.TryGetValue(key, out existing); Stock[key] = existing + n;
             if (CreditSources && Free.ContainsKey(item.SourceKey))
@@ -40,7 +42,7 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); InitialAccess(); ProcessingPriority(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); InitialAccess(); ProcessingPriority(); YeastPriority(); return checks;
     }
     private static void InitialAccess()
     {
@@ -102,6 +104,39 @@ internal static class RoutingTests
         receipts = AreaPolicy.Sort(new List<RouteItem> { ore }, new List<RouteTarget> { furnace, store }, space, new StockOptions()).ToList();
         Check(receipts.Single(r => r.Moved > 0).Target == store, "processing priority never bypasses local exclusions");
     }
+    private static void YeastPriority()
+    {
+        var daily = Target("daily", Leaf("type", "HOUSEHOLD_GOOD"));
+        var brewing = Target("brewing"); brewing.ProcessingInput = true; brewing.InputMachine = new object();
+        var original = new Rule { Receive = new FilterNode() };
+        brewing.Rule = AreaPolicy.EffectiveRule(original, true);
+        var yeast = Item("wine_yeast", 3, "HOUSEHOLD_GOOD", "WINE_YEAST_TAG"); yeast.SourceKey = "daily";
+        var space = new Space { Free = new Dictionary<string, int> { { "daily", 10 }, { "brewing", 2 } } };
+        var receipts = AreaPolicy.Sort(new List<RouteItem> { yeast }, new List<RouteTarget> { daily, brewing }, space, new StockOptions()).ToList();
+        Check(receipts.Where(r => r.Moved > 0).Single().Target == brewing && yeast.Remaining == 1, "household yeast already in daily storage refills native processing first and leaves overflow in place");
+        Check(!original.Input && original.Positive.Children.Count == 0 && original.Positive.Kind == "any", "automatic processing rule never rewrites saved unassigned classification");
+        yeast = Item("wine_yeast", 1, "HOUSEHOLD_GOOD", "WINE_YEAST_TAG");
+        space.Free["brewing"] = 2; space.Rejected.Add("brewing:wine_yeast");
+        receipts = AreaPolicy.Sort(new List<RouteItem> { yeast }, new List<RouteTarget> { daily, brewing }, space, new StockOptions()).ToList();
+        Check(receipts.Any(r => r.Target == brewing && r.Moved == 0 && r.Reason == "原生条件拒收") && receipts.Single(r => r.Moved > 0).Target == daily, "native processing rejection falls through to daily storage");
+        space.Rejected.Clear();
+        original.Reject = Leaf("name", "wine_yeast"); brewing.Rule = AreaPolicy.EffectiveRule(original, true);
+        yeast = Item("wine_yeast", 1, "HOUSEHOLD_GOOD", "WINE_YEAST_TAG"); yeast.SourceKey = "daily";
+        receipts = AreaPolicy.Sort(new List<RouteItem> { yeast }, new List<RouteTarget> { daily, brewing }, space, new StockOptions()).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "automatic yeast refill still respects exact-name local exclusion");
+        original.Input = true; original.Receive = Leaf("type", "MATERIAL"); original.Reject = new FilterNode();
+        brewing.Rule = AreaPolicy.EffectiveRule(original, true);
+        Check(!AreaPolicy.Accepts(yeast, brewing), "explicit processing category limit is retained instead of silently widened");
+        yeast.HoldReason = "全局保护清单";
+        brewing.Rule = AreaPolicy.EffectiveRule(new Rule(), true);
+        receipts = AreaPolicy.Sort(new List<RouteItem> { yeast }, new List<RouteTarget> { daily, brewing }, space, new StockOptions()).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "processing priority cannot take globally protected yeast");
+        var vending = Target("vending"); vending.Vending = true; space.Free["vending"] = 10;
+        yeast = Item("wine_yeast", 1, "HOUSEHOLD_GOOD", "WINE_YEAST_TAG");
+        receipts = AreaPolicy.Sort(new List<RouteItem> { yeast }, new List<RouteTarget> { vending, daily }, space, new StockOptions()).ToList();
+        Check(receipts.Single(r => r.Moved > 0).Target == daily, "disabled vending never acts as unlimited ordinary storage for unprocessed goods");
+        Check(!AreaPolicy.CanTarget(new AreaAccess { Insert = true }, true, false, true, false), "ordinary category choice cannot override global vending pause");
+    }
     private static void AccessPermissions()
     {
         foreach (string raw in new[] { null, "", "v1~true~1", "v1~1", "v2~1~1", "v1~1~1~extra" })
@@ -119,6 +154,7 @@ internal static class RoutingTests
             Check(AreaPolicy.SafeSource(loaded.Remove, false, false, false, false) == access.Remove, "ordinary removal permission does not depend on insert permission");
             Check(AreaPolicy.CanTarget(loaded, false, true, false, false) == access.Insert, "fridge auto policy requires insert permission");
             Check(AreaPolicy.CanTarget(loaded, false, false, true, true) == access.Insert, "vending auto policy requires insert permission");
+            Check(AreaPolicy.CanTarget(loaded, false, false, false, false, true) == access.Insert, "processing auto policy requires insert permission without a redundant category selection");
             loaded.Insert = !loaded.Insert;
             Check(loaded.Remove == access.Remove, "changing insert permission preserves removal permission");
         }
@@ -249,6 +285,12 @@ internal static class RoutingTests
     }
     private static void Categories()
     {
+        var household = CategoryGroups.All.Single(c => c.Name == "日用品");
+        var storage = CategoryGroups.All.Single(c => c.Name == "储藏容器");
+        var separate = new Rule(); CategoryGroups.Toggle(separate, household);
+        Check(separate.Matches(new[] { "HOUSEHOLD_GOOD" }, "daily", "") && !separate.Matches(new[] { "STORAGE" }, "box", ""), "household preset never includes storage containers");
+        CategoryGroups.Toggle(separate, storage); CategoryGroups.Toggle(separate, household);
+        Check(separate.Matches(new[] { "STORAGE" }, "box", "") && !separate.Matches(new[] { "HOUSEHOLD_GOOD" }, "daily", ""), "storage preset remains selected independently of household");
         var medical = CategoryGroups.All.Single(c => c.Name == "药品医疗");
         var material = CategoryGroups.All.Single(c => c.Name == "材料");
         var documents = CategoryGroups.All.Single(c => c.Name == "文档");

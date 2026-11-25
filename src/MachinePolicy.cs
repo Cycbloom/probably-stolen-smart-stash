@@ -4,9 +4,13 @@ namespace SmartStash
     {
         internal static GameItem Machine(GameInventory grid)
         {
-            GameItem p = grid.GetParentItem();
-            return p != null && p.IsTag(VendingMachineHelper.VENDING_MACHINE_TAG) && VendingMachineHelper.GetVendingInventory(p) == grid ? p : null;
+            var scene = EmporiumEntry.Instance;
+            var slot = scene == null ? null : scene.vendingMachineElement;
+            return Machine(grid, slot == null ? null : slot.childItem);
         }
+        // Native vending machines need not carry VENDING_MACHINE_TAG. Use their actual shop slot.
+        internal static GameItem Machine(GameInventory grid, GameItem installed)
+        { return grid != null && installed != null && VendingMachineHelper.GetVendingInventory(installed) == grid ? installed : null; }
         internal static float Multiplier(GameItem item, int price)
         {
             if (item.IsGameItemType("MODULE") || item.IsGameItemType("NODE") || item.IsGameItemType("GUN_MOD") || item.IsGameItemType("CHEMICAL_SUPPLIES")) return .15f;

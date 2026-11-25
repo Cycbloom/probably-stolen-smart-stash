@@ -136,14 +136,15 @@ namespace SmartStash
         {
             string key = Key(grid);
             if (key == null) throw new InvalidOperationException("临时位置没有可保存的标识。");
-            SaveSetting("access:" + key, access.Serialize());
+            string raw = access.Serialize(); SaveSetting("access:" + key, raw);
+            if (ModHelper.GetModData(Core.Id, "access:" + key, null) != raw) throw new InvalidOperationException("归仓开关未保存，请重新打开配置。");
         }
         internal static bool RemoveSupported(GameInventory grid)
         {
             var item = grid.GetParentItem();
             string role = MachineAreas.Role(grid);
             bool output = role == "output" || (role.Length == 0 && grid.IsInsertLocked() && !grid.IsRemoveLocked());
-            return AreaPolicy.SafeSource(true, item != null && item.IsGameItemType("MACHINE"), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None);
+            return AreaPolicy.SafeSource(true, MachineAreas.Input(grid) || (item != null && item.IsGameItemType("MACHINE")), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None);
         }
         internal static bool IsContainerBody(GameItem item)
         { return item != null && (item.IsGameItemType("STORAGE") || item.IsGameItemType("MACHINE") || item.IsTag("LOCKED_CONTAINER_TAG")); }
