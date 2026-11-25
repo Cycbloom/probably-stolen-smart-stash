@@ -138,6 +138,9 @@ namespace SmartStash
             if (!removeSupported) b.Last.SetInteractable(false);
             b.End();
             b.AddLabel("当前设置：" + Purpose(entry)); b.Last.SetTextColor(Accent);
+            var last = Runner.Report;
+            if (!smoke && last != null && last.Complete && last.Save == save && last.Scene == owner && last.InStore == Storage.InStore)
+            { b.AddLabel("上次整理：" + Runner.AreaStatus(last, entry.Key)); b.Last.SetTextColor(Muted); }
             if (!entry.Access.Insert && !machine)
             {
                 b.AddLabel("放入已关闭，智能归仓不会向这里放东西。开启后可选择收纳类别或使用专用规则。"); b.Last.SetTextColor(Muted);

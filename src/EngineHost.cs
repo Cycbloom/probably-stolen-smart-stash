@@ -22,6 +22,7 @@ namespace SmartStash
         internal bool InStore;
         internal int Revision;
         internal int SourceCount, TargetCount;
+        internal HashSet<string> ScannedKeys = new HashSet<string>(), SourceKeys = new HashSet<string>();
         internal StockOptions Options;
     }
     internal static class Runner
@@ -38,6 +39,21 @@ namespace SmartStash
         internal static void Clear() { Cancel(); Report = null; }
         internal static void Start() { if (!Busy) { Editor.Close(); Begin(false); } }
         internal static void Preview() { Begin(true); }
+        internal static string AreaStatus(RouteReport report, string key)
+        {
+            if (!report.ScannedKeys.Contains(key)) return "未从店内物品列表找到此区域";
+            if (!report.SourceKeys.Contains(key)) return "此区域未作为拿出来源";
+            var items = report.Items.Where(i => i.SourceKey == key).ToList();
+            if (items.Count == 0) return "此区域没有可归类的物品";
+            int moved = report.Receipts.Where(r => r.Moved > 0 && r.Item.SourceKey == key).Sum(r => r.Moved);
+            int left = items.Sum(i => i.Remaining);
+            if (left == 0) return "已移出 " + moved + " 件";
+            var reasons = items.Where(i => i.Remaining > 0).GroupBy(i => i.HoldReason ?? report.Receipts
+                .Where(r => r.Item == i && r.Target != null && r.Moved == 0).Select(r => r.Reason)
+                .FirstOrDefault(r => !string.IsNullOrEmpty(r) && r != "接收条件不符" && r != "本位置排除") ?? "没有匹配且允许放入的接收区")
+                .OrderByDescending(g => g.Sum(i => i.Remaining)).ToList();
+            return "已移出 " + moved + " 件，剩余 " + left + " 件：" + string.Join("；", reasons.Take(3).Select(g => g.Key + "（" + g.Sum(i => i.Remaining) + " 件）").ToArray()) + (reasons.Count > 3 ? "等" : "");
+        }
         private static void Begin(bool preview)
         {
             if (Busy || EmporiumEntry.Instance == null || PlayerStore.Instance == null || (!preview && Editor.IsOpen)) return;
@@ -74,6 +90,7 @@ namespace SmartStash
         private static IEnumerable<Receipt> Gather(RouteReport report)
         {
             var grids = Storage.Collect().Where(g => Storage.Key(g) != null).OrderBy(Storage.Key, StringComparer.Ordinal).ToList();
+            report.ScannedKeys = new HashSet<string>(grids.Select(Storage.Key));
             var rules = new Dictionary<GameInventory, Rule>();
             foreach (var grid in grids) { rules[grid] = Storage.Read(grid); yield return null; }
             var access = grids.ToDictionary(g => g, Storage.Access);
@@ -84,6 +101,7 @@ namespace SmartStash
                     ProcessingInput = MachineAreas.Input(g), InputMachine = MachineAreas.Input(g) ? g.GetParentItem() : null,
                     Vending = Vending.Machine(g) != null, VendingPowered = Vending.Machine(g) != null && Vending.Powered(g), Native = g }).ToList();
             var sources = grids.Where(g => access[g].Remove && Storage.RemoveSupported(g)).ToList();
+            report.SourceKeys = new HashSet<string>(sources.Select(Storage.Key));
             report.SourceCount = sources.Count; report.TargetCount = targets.Count;
             var parents = new HashSet<GameItem>(grids.Select(g => g.GetParentItem()).Where(Storage.IsContainerBody));
             foreach (var grid in sources.Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())

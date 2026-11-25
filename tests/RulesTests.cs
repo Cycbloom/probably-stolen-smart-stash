@@ -135,7 +135,7 @@ internal static class Tests
     private static int Run()
     {
         Matching(); Migration(); Stock(); Integration();
-        assertions += RoutingTests.RunAll(); assertions += PreviewTests.RunAll(); assertions += SpecialNativeTests.RunAll();
+        assertions += RoutingTests.RunAll(); assertions += PreviewTests.RunAll(); assertions += SpecialNativeTests.RunAll(); assertions += FixtureNativeTests.RunAll();
         Console.WriteLine("PASS: " + assertions + " assertions (matching, migration, restock, native Harmony integration; no save access)"); return 0;
     }
 }

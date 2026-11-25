@@ -3,7 +3,7 @@
   <ID>local.smart_stash</ID>
   <Name>智能归仓 Smart Stash</Name>
   <Author>self</Author>
-  <ModVersion>0.8.2</ModVersion>
+  <ModVersion>0.8.3</ModVersion>
   <Description>允许放入、允许拿出独立设置。未设置过的智能冰箱两区默认补料与出成品都开，售货机只开放入，机器产物区只开拿出；普通箱柜和随身库存保持手动选择，已保存的开关优先。类别多选与具体标签联动，点选物品按完整名称匹配。Tab 归仓，反引号配置，加工区优先接收材料，售货机使用一套专用补货设置。无前置依赖。</Description>
   <GameVersions><Version>0.46D</Version></GameVersions>
   <Prerequisites/>

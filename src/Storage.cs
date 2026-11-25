@@ -220,8 +220,7 @@ namespace SmartStash
             if (InStore)
             {
                 foreach (var pair in Roots()) if (pair.Value != "afterhour") add(pair.Key);
-                foreach (GameItem item in EmporiumEntry.Instance.GetAllItems())
-                    foreach (GameInventory grid in Grids(item)) add(grid);
+                foreach (GameInventory grid in ItemGrids(EmporiumEntry.Instance.GetAllItems(), EmporiumEntry.Instance.GetAllOwnedItems(false, false))) add(grid);
             }
             // Outside the shop only visible windows/afterhour inventory are considered.
             if (WindowsHandler.current != null && WindowsHandler.current.visibleWindows != null)
@@ -229,6 +228,12 @@ namespace SmartStash
                     if (window != null && window.IsVisible())
                         foreach (GameInventory grid in GraphUtils.FindChildrenType<GameInventory>(window, null, null)) add(grid);
             return result;
+        }
+        internal static List<GameInventory> ItemGrids(IEnumerable<GameItem> all, IEnumerable<GameItem> owned)
+        {
+            // Shop fixtures may be supplied by another mod's owned-item query rather than native roots.
+            // Keep the actual bag's grids and IDs; never assign the fixture's mounting slot to the bag.
+            return all.Concat(owned).Where(i => i != null).Distinct().SelectMany(Grids).Cast<GameInventory>().Distinct().ToList();
         }
         internal static string Name(GameInventory grid)
         {
