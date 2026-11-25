@@ -29,6 +29,7 @@ internal static class SpecialNativeTests
     }
     internal static int RunAll()
     {
+        SupplyCrates();
         var drink = Item("juice", "BREVAGE");
         Check(Fridge.Bonus(drink, ColdZone.Chill) == 20 && Fridge.Bonus(drink, ColdZone.Freeze) == 20, "native cycle chills beverage in either zone without extra freezer bonus");
         Check(!Fridge.Ready(drink, ColdZone.Chill), "eligibility alone is not finished processing");
@@ -137,5 +138,46 @@ internal static class SpecialNativeTests
             Check(menu.gridHeight == 3 && menu.GetElement(0, 2) == originalRows[2], "menu cleanup removes only appended slot without duplicate rows");
         }
         return checks;
+    }
+    private static void SupplyCrates()
+    {
+        var crate = Item("supply-crate", "SUPPLY_CRATE");
+        crate.modifiedState.dict.Add(LockHelper.LOCKED_CONTAINER_TAG, new TagState(LockHelper.LOCKED_CONTAINER_TAG, "Locked container") { valueEnabled = true });
+        var locked = new TagState(LockHelper.LOCK_STATUS, "Locked") { valueBool = true };
+        crate.modifiedState.dict.Add(LockHelper.LOCK_STATUS, locked);
+        var card = new TagState(LockHelper.LOCK_ID, "Card").SetString(LockHelper.LOCK_ID_SEC);
+        crate.modifiedState.dict.Add(LockHelper.LOCK_ID, card);
+        var grid = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory)); grid.identifier = "test-crate";
+        Field(grid, typeof(GameInventory), "<parent>k__BackingField", crate);
+        Field(grid, typeof(TagSystem), "<dict>k__BackingField", new Dictionary<string, TagState>());
+        var window = (PixelWindow)FormatterServices.GetUninitializedObject(typeof(PixelWindow)); window.isLocked = true;
+        Field(window, typeof(PixelWindow), "<childElement>k__BackingField", grid); Set(crate, "<contentWindow>k__BackingField", window);
+        var storeField = typeof(PlayerStore).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousStore = storeField.GetValue(null); int previousRevision = Storage.Revision;
+        var testStore = (PlayerStore)FormatterServices.GetUninitializedObject(typeof(PlayerStore)); testStore.modData = new Dictionary<string, string>();
+        try
+        {
+            storeField.SetValue(null, testStore);
+            Check(!Storage.OpenedSupplyCrate(grid) && !Storage.Access(grid).Remove, "sealed card crate does not default to removal");
+            locked.valueBool = false; crate.itemTypes.Clear();
+            Check(!Storage.OpenedSupplyCrate(grid), "unlocked tag cannot bypass a still locked native window");
+            window.isLocked = false;
+            var initial = Storage.Access(grid);
+            Check(Storage.OpenedSupplyCrate(grid) && initial.Remove && !initial.Insert && testStore.modData.Count == 0, "opened crate remains recognized after native supply type removal and defaults to take-only without writing a choice");
+            Check(Storage.RemoveSupported(grid) && Storage.Accessible(grid, false) && Storage.IsContainerBody(crate), "opened crate can supply loot while its own container body stays protected");
+            Storage.SaveAccess(grid, new AreaAccess());
+            Check(!Storage.Access(grid).Remove && !Storage.Access(grid).Insert, "manual take-off choice overrides opened crate preset on reread");
+            Storage.SaveAccess(grid, new AreaAccess { Insert = true });
+            Check(Storage.Access(grid).Insert && !Storage.Access(grid).Remove, "opened crate still supports independent manual insert and remove choices");
+            locked.valueBool = true;
+            Check(!Storage.OpenedSupplyCrate(grid) && !Storage.Accessible(grid, false), "relocked crate cannot be accessed despite a saved action choice");
+            locked.valueBool = false; card.SetString("PACKAGED_AMMO");
+            Check(!Storage.OpenedSupplyCrate(grid), "other lock containers are not mistaken for card-unlocked supply crates");
+            card.SetString(LockHelper.LOCK_ID_MED);
+            Check(Storage.OpenedSupplyCrate(grid), "medical identification card crate is recognized after opening too");
+            var ordinary = Item("ordinary-box", "STORAGE"); Field(grid, typeof(GameInventory), "<parent>k__BackingField", ordinary);
+            Check(!Storage.OpenedSupplyCrate(grid), "ordinary storage does not inherit supply crate defaults");
+        }
+        finally { storeField.SetValue(null, previousStore); Storage.Revision = previousRevision; }
     }
 }

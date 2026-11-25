@@ -129,8 +129,22 @@ namespace SmartStash
         {
             string key = Key(grid); if (key == null) return new AreaAccess();
             string saved = ModHelper.GetModData(Core.Id, "access:" + key, null);
-            var preset = saved == null ? AreaAccess.Initial(Fridge.Smart(grid), Vending.Machine(grid) != null, MachineAreas.Output(grid)) : null;
+            var preset = saved == null ? AreaAccess.Initial(Fridge.Smart(grid), Vending.Machine(grid) != null, MachineAreas.Output(grid), OpenedSupplyCrate(grid)) : null;
             return AreaAccess.Resolve(saved, preset);
+        }
+        internal static bool OpenedSupplyCrate(GameInventory grid)
+        {
+            var item = grid == null ? null : grid.GetParentItem();
+            if (item == null || !item.IsTag(LockHelper.LOCKED_CONTAINER_TAG) || item.contentWindow == null ||
+                item.contentWindow.childElement != grid || item.GetTagReadonly(LockHelper.LOCK_STATUS).GetBool()) return false;
+            // UnlockContainer removes SUPPLY_CRATE; the original card lock remains on the empty case.
+            switch (LockHelper.GetLock(item))
+            {
+                case LockHelper.LOCK_ID_SEC: case LockHelper.LOCK_ID_COMMAND: case LockHelper.LOCK_ID_MED:
+                case LockHelper.LOCK_ID_SUP: case LockHelper.LOCK_ID_SER: case LockHelper.LOCK_ID_SCI: case LockHelper.LOCK_ID_ENG:
+                    return Accessible(grid, false);
+                default: return false;
+            }
         }
         internal static void SaveAccess(GameInventory grid, AreaAccess access)
         {

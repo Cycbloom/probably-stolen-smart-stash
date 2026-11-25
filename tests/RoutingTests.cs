@@ -50,12 +50,14 @@ internal static class RoutingTests
         var vending = AreaAccess.Initial(false, true, false);
         var output = AreaAccess.Initial(false, false, true);
         var ordinary = AreaAccess.Initial(false, false, false);
+        var crate = AreaAccess.Initial(false, false, false, true);
         Check(fridge.Insert && fridge.Remove, "smart fridge preset enables refill and finished export together");
         Check(vending.Insert && !vending.Remove, "vending preset only enables stock insertion");
         Check(!output.Insert && output.Remove, "production output preset only enables product collection");
         Check(!ordinary.Insert && !ordinary.Remove, "ordinary inventories and unconfigured machine inputs stay disabled");
+        Check(!crate.Insert && crate.Remove, "opened supply crate defaults only to removal so loot can be classified without receiving more goods");
         Check(!AreaAccess.Initial(false, true, true).Remove, "vending identity never defaults to removal even with output role");
-        foreach (var preset in new[] { fridge, vending, output, ordinary })
+        foreach (var preset in new[] { fridge, vending, output, ordinary, crate })
         {
             var initial = AreaAccess.Resolve(null, preset);
             Check(initial.Insert == preset.Insert && initial.Remove == preset.Remove, "only missing saved choice adopts location preset");

@@ -11,8 +11,8 @@ namespace SmartStash
             if (p.Length != 3 || p[0] != "v1" || (p[1] != "0" && p[1] != "1") || (p[2] != "0" && p[2] != "1")) return new AreaAccess();
             return new AreaAccess { Insert = p[1] == "1", Remove = p[2] == "1" };
         }
-        internal static AreaAccess Initial(bool smartFridge, bool vending, bool output)
-        { return new AreaAccess { Insert = smartFridge || vending, Remove = !vending && (smartFridge || output) }; }
+        internal static AreaAccess Initial(bool smartFridge, bool vending, bool output, bool openedSupplyCrate = false)
+        { return new AreaAccess { Insert = smartFridge || vending, Remove = !vending && (smartFridge || output || openedSupplyCrate) }; }
         internal static AreaAccess Resolve(string saved, AreaAccess preset)
         {
             if (saved != null) return Parse(saved);

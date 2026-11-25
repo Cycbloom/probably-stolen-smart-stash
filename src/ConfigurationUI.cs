@@ -129,6 +129,7 @@ namespace SmartStash
             bool fridge = !smoke && Fridge.Zone(entry.Grid) != ColdZone.None;
             bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
             bool processing = !smoke && entry.Grid != null && MachineAreas.Input(entry.Grid);
+            if (!smoke && Storage.OpenedSupplyCrate(entry.Grid)) b.AddLabel("物资箱已解锁：默认只允许拿出。按 Tab 将箱内物品归入已设置的区域；可手动关闭拿出。");
             if (fridge) b.AddLabel("冰箱需要补料并出成品时，请同时勾选下面两个开关。");
             b.BeginRow(20, TextAnchor.MiddleLeft);
             b.AddToggle(machine ? "允许放入（自动补货）" : fridge || processing ? "允许放入（补料）" : "允许放入", entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });

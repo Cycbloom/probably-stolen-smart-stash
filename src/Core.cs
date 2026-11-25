@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.8.1 已启用；加工自动补料优先，售货机使用专用补货规则。");
+            Log("v0.8.2 已启用；已解锁物资箱默认只允许拿出，手动动作设置优先。");
         }
         public void OnDisable()
         {
