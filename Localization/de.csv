@@ -1,0 +1,89 @@
+accept_categories,Erlaubte Kategorien
+access_both,Einlagern und entnehmen
+access_off,Inaktiv
+access_put_only,Nur einlagern
+access_take_only,Nur entnehmen
+all_areas,‹ Alle Bereiche
+area_last_run,Letzte Sortierung: {0}
+area_title,Smart Stash · Lagerbereiche
+areas_header,Lagerbereiche auswählen
+areas_help,Einlagern und Entnehmen sind getrennt einstellbar. Spezialbereiche haben Vorgaben. Normale Behälter sind zunächst inaktiv. Eigene Einstellungen haben Vorrang.
+back_to_area,‹ Bereichseinstellungen
+busy,Wird sortiert…
+category_cards,Zugangskarten
+category_count,{0} · {1}/{2} gewählt
+category_documents,Dokumente
+category_food,Essen & Getränke
+category_household,Haushaltswaren
+category_materials,Materialien
+category_medical,Medizinbedarf
+category_modules,Module
+category_partial,Teilweise · {0}
+category_power,Batterien & Energie
+category_storage,Behälter
+category_tile,{0}\n{1}/{2} Tags
+category_tools,Werkzeuge
+category_weapons,Waffen & Munition
+current_purpose,Aktuelle Einstellung: {0}
+done,Fertig
+exclude_categories,Nach Kategorie ausschließen…
+exclude_sell,Vom Verkauf ausschließen
+exclude_title,Ausgeschlossene Gegenstände
+excluded_categories,Ausgeschlossene Kategorien
+fridge_bonus_toggle,Nur Gegenstände mit Bonus
+fridge_chill,Kühlfach
+fridge_freeze,Gefrierfach
+inactive_areas,Inaktive Bereiche · Bereich zum Freigeben auswählen
+key_config,Einstellungstaste
+key_sort,Sortiertaste
+last_result,Letzte Sortierung
+machine_ingredients,Brauzutaten
+machine_input,Verarbeitungseingang
+machine_module,Modulplätze
+machine_output,Ausgabe
+machine_power,Energieplätze
+menu_config,Smart Stash einstellen
+misc,Sonstiges
+no_exclusions,Keine Gegenstände ausgeschlossen
+option_config,Smart Stash einstellen
+option_vending,Automat nach Ertrag auffüllen
+other_tags,Weitere Tags
+pick_exclude,＋ Gegenstände ausschließen
+pick_help,"Fenster zur Seite ziehen. Linksklick wählt aus, Rechtsklick beendet die Auswahl."
+pick_include,＋ Gegenstände zulassen
+pick_item,Linksklick: „{0}“ wählen · Rechtsklick: beenden
+pick_protect,＋ Gegenstände schützen
+pick_stop,Auswahl beenden
+protect,Gegenstände schützen
+protect_title,Gegenstände bei dir behalten
+purpose_clear,Kategorien löschen
+purpose_custom,Benutzerdefinierte Regel
+purpose_empty,Keine Kategorien ausgewählt
+purpose_unset,Kein Zweck festgelegt
+put_in,Einlagern
+put_in_refill,Einlagern (Zutaten)
+put_in_restock,Einlagern (auffüllen)
+remove,Zum Entfernen klicken
+remove_named,{0} × Entfernen
+restock_paused,Auffüllen pausiert
+restock_saved,Automateneinstellungen gespeichert
+restock_title,Verkaufsautomat · Nach Ertrag auffüllen
+restock_yield,Nach Ertrag auffüllen
+result_dest,{0}: {1} eingelagert
+result_help,"Sortiere Gegenstände, um hier das Ergebnis zu sehen."
+run_moved,Verschoben: {0}. Am Platz geblieben: {1}.
+run_no_sources,Keine verfügbare Zone erlaubt die Entnahme. Öffne die Smart-Stash-Einstellungen.
+run_no_targets,Kein passender Bereich erlaubt das Einlagern. Alles bleibt am Platz.
+run_predicted,Voraussichtlich verschoben: {0}. Bleiben liegen: {1}.
+run_waiting,Berechnung läuft…
+saved_area,Gespeichert · {0}: {1}
+sell_categories,Kategorien zum Verkauf
+sort_all,Alles sortieren
+status_help,Automatisch gespeichert. {0}: Bereich einstellen · {1}: Alles sortieren
+tags_hide,Tags ausblenden
+tags_show,Tags anzeigen
+take_out,Entnehmen
+take_out_finished,Entnehmen (Fertigware)
+take_out_unavailable,Entnehmen (hier nicht möglich)
+title,Smart Stash
+vending_purpose,Verkaufsautomat · {0}

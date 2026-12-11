@@ -117,7 +117,7 @@ internal static class SpecialNativeTests
         Check(!inventories[2].IsInsertLocked() && Storage.RemoveSupported(inventories[2]), "unlocked furnace output still supports removal by native output role");
         Check(!Storage.RemoveSupported(inventories[1]) && !Storage.RemoveSupported(inventories[0]), "machine input and module bays do not gain removal permission from output support");
         furnace.itemTypes.Clear(); furnace.itemTypes.Add("HOUSEHOLD_GOOD");
-        Check(MachineAreas.Input(inventories[3]) && MachineAreas.Label(MachineAreas.Role(inventories[3])) == "酿造原料区", "native ingredients role is processing even when owner is a household wine bottle rather than MACHINE");
+        Check(MachineAreas.Input(inventories[3]) && MachineAreas.Label(MachineAreas.Role(inventories[3])) == "machine_ingredients", "native ingredients role is processing even when owner is a household wine bottle rather than MACHINE");
         Check(!Storage.RemoveSupported(inventories[3]) && !Storage.RemoveSupported(inventories[1]), "household processing containers cannot have their working ingredients drained");
         Check(!MachineAreas.Input(inventories[0]) && !MachineAreas.Input(inventories[2]), "processing recognition leaves module and output bays out of refill priority");
         var menu = (GridPixelElement)FormatterServices.GetUninitializedObject(typeof(GridPixelElement));

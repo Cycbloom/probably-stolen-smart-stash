@@ -1,6 +1,8 @@
 param([string]$Binary, [string]$Managed)
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+python (Join-Path $PSScriptRoot 'verify-localization.py')
+if ($LASTEXITCODE -ne 0) { throw 'Localization validation failed.' }
 $framework = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2'
 $compiler = & (Join-Path $PSScriptRoot 'compiler.ps1')
 $test = Join-Path $project 'obj/SmartStash.Tests.exe'

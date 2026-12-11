@@ -1,0 +1,89 @@
+accept_categories,Categorias aceitas
+access_both,Guardar e retirar
+access_off,Inativo
+access_put_only,Só guardar
+access_take_only,Só retirar
+all_areas,‹ Todas as áreas
+area_last_run,Última organização: {0}
+area_title,Smart Stash · Áreas de armazenamento
+areas_header,Escolha as áreas de armazenamento
+areas_help,Configure Guardar e Retirar separadamente. Áreas especiais têm valores iniciais. Recipientes comuns começam desativados. Suas configurações têm prioridade.
+back_to_area,‹ Configurações da área
+busy,Organizando…
+category_cards,Cartões de acesso
+category_count,{0} · {1}/{2} selecionadas
+category_documents,Documentos
+category_food,Comidas e bebidas
+category_household,Utilidades domésticas
+category_materials,Materiais
+category_medical,Material médico
+category_modules,Módulos
+category_partial,Parcial · {0}
+category_power,Pilhas e energia
+category_storage,Recipientes
+category_tile,{0}\n{1}/{2} etiquetas
+category_tools,Ferramentas
+category_weapons,Armas e munição
+current_purpose,Configuração atual: {0}
+done,Concluído
+exclude_categories,Excluir por categoria…
+exclude_sell,Itens fora de venda
+exclude_title,Itens a excluir
+excluded_categories,Categorias excluídas
+fridge_bonus_toggle,Só itens elegíveis ao bônus
+fridge_chill,Geladeira
+fridge_freeze,Congelador
+inactive_areas,Áreas inativas · Selecione uma para permitir transferências
+key_config,Tecla de configuração
+key_sort,Tecla de organização
+last_result,Última organização
+machine_ingredients,Ingredientes de fermentação
+machine_input,Entrada de processamento
+machine_module,Slots de módulos
+machine_output,Saída
+machine_power,Slots de energia
+menu_config,Configurar Smart Stash
+misc,Diversos
+no_exclusions,Nenhum item excluído
+option_config,Configurar Smart Stash
+option_vending,Repor máquina por valor
+other_tags,Outras etiquetas
+pick_exclude,＋ Escolher itens excluídos
+pick_help,Arraste a janela para o lado. Clique esquerdo seleciona e clique direito encerra.
+pick_include,＋ Escolher itens aceitos
+pick_item,Clique esquerdo: escolher «{0}» · Direito: encerrar
+pick_protect,＋ Escolher itens protegidos
+pick_stop,Encerrar seleção
+protect,Proteger itens
+protect_title,Manter itens com você
+purpose_clear,Limpar categorias
+purpose_custom,Regra personalizada
+purpose_empty,Nenhuma categoria selecionada
+purpose_unset,Finalidade indefinida
+put_in,Guardar
+put_in_refill,Guardar (insumos)
+put_in_restock,Guardar (repor)
+remove,Clique para remover
+remove_named,{0} × Remover
+restock_paused,Reposição pausada
+restock_saved,Configurações da máquina salvas
+restock_title,Máquina de vendas · Reposição por valor
+restock_yield,Repor por valor
+result_dest,{0}: {1} guardados
+result_help,Organize os itens para ver o resultado aqui.
+run_moved,Movidos: {0}. Mantidos no local: {1}.
+run_no_sources,Nenhuma área disponível permite retirar. Abra as configurações do Smart Stash.
+run_no_targets,Nenhuma área adequada permite guardar. Os itens ficaram onde estavam.
+run_predicted,Previsão de movimentação: {0}. Permanecem no local: {1}.
+run_waiting,Calculando…
+saved_area,Salvo · {0}: {1}
+sell_categories,Categorias para venda
+sort_all,Organizar tudo
+status_help,Salvamento automático. {0}: Configurar área · {1}: Organizar tudo
+tags_hide,Ocultar etiquetas
+tags_show,Mostrar etiquetas
+take_out,Retirar
+take_out_finished,Retirar (produtos prontos)
+take_out_unavailable,Retirar (indisponível aqui)
+title,Smart Stash
+vending_purpose,Máquina de vendas · {0}

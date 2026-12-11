@@ -40,19 +40,19 @@ namespace SmartStash
             int removed; sourceRemovals.TryGetValue(source.Item, out removed);
             requested = Math.Min(requested, Math.Max(0, source.Item.unitCount - NativeLimits.Keep(source.Item) - removed));
             requested = Math.Min(requested, source.Item.MaxNumRemove());
-            if (requested <= 0) return new Placement { Reason = "来源的原生保留数量或取货限制" };
-            if (!Storage.Accessible(grid, true)) return new Placement { Reason = "位置上锁或无法访问" };
-            if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "不能把容器放进自身" };
+            if (requested <= 0) return new Placement { Reason = "reason_source_limit" };
+            if (!Storage.Accessible(grid, true)) return new Placement { Reason = "reason_target_locked" };
+            if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "reason_self" };
             var native = grid as GameGridInventory;
             if (native == null)
             {
                 report.Approximate = true;
-                return new Placement { Reason = "特殊槽位：无法精确预演，以下去向为保守估算；执行时由原生检查" };
+                return new Placement { Reason = "reason_special_estimate" };
             }
             if (grid.childItems.Any(i => i != null && sourceRemovals.ContainsKey(i)))
             {
                 report.Approximate = true;
-                return new Placement { Reason = "此位置本轮取货后的格子与堆叠变化无法精确预演，补入数量以实际执行为准" };
+                return new Placement { Reason = "reason_refill_estimate" };
             }
             List<Reservation> pending;
             if (!reservations.TryGetValue(grid, out pending)) reservations[grid] = pending = new List<Reservation>();
@@ -90,7 +90,7 @@ namespace SmartStash
                                 Limit = Math.Max(amount, NativeLimits.Capacity(source.Item, grid, slot)) });
                             return Accepted(item, target, amount);
                         }
-            return new Placement { Reason = "空间不足、形状放不下或原生条件拒收" };
+            return new Placement { Reason = "reason_native_rejection" };
         }
     }
 }

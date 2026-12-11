@@ -83,18 +83,18 @@ namespace SmartStash
                 var candidates = new List<RouteItem>();
                 foreach (RouteItem item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
                 {
-                    string reason = item.SourceKey == target.Key ? "已在此位置" : target.Rule.Negative.Matches(item.Facts) ? "本位置排除" :
-                        target.Cold != ColdZone.None && Fridge.Bonus(item, target.Cold) <= 0 ? "无法享受此分区加成" :
-                        !target.Fallback && !target.Rule.Positive.Matches(item.Facts) ? "接收条件不符" : null;
+                    string reason = item.SourceKey == target.Key ? "reason_same_area" : target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
+                        target.Cold != ColdZone.None && Fridge.Bonus(item, target.Cold) <= 0 ? "reason_cold_ineligible" :
+                        !target.Fallback && !target.Rule.Positive.Matches(item.Facts) ? "reason_mismatch" : null;
                     if (reason != null)
                     {
-                        if (item.SourceKey == target.Key) item.HoldReason = "已归位";
+                        if (item.SourceKey == target.Key) item.HoldReason = "reason_sorted";
                         yield return new Receipt { Item = item, Target = target, Reason = reason }; continue;
                     }
                     if (target.Vending && options.Enabled)
                     {
                         if (item.Sellable) candidates.Add(item);
-                        else yield return new Receipt { Item = item, Target = target, Reason = "无法出售" };
+                        else yield return new Receipt { Item = item, Target = target, Reason = "reason_not_sellable" };
                     }
                     else
                     {
@@ -102,7 +102,7 @@ namespace SmartStash
                         {
                             Placement p = space.Put(item, target, item.Remaining);
                             int moved = Math.Max(0, Math.Min(item.Remaining, p.Amount)); item.Remaining -= moved;
-                            yield return new Receipt { Item = item, Target = target, Moved = moved, Reason = moved > 0 ? "接收" : p.Reason };
+                            yield return new Receipt { Item = item, Target = target, Moved = moved, Reason = moved > 0 ? "reason_placed" : p.Reason };
                             if (moved == 0) break;
                         }
                     }
@@ -121,18 +121,18 @@ namespace SmartStash
                     RouteItem item = (RouteItem)best.Source;
                     Placement p = space.Put(item, target, 1);
                     int moved = Math.Max(0, Math.Min(1, p.Amount)); item.Remaining -= moved;
-                    yield return new Receipt { Item = item, Target = target, Moved = moved, Reason = moved > 0 ? "补货" : p.Reason };
+                    yield return new Receipt { Item = item, Target = target, Moved = moved, Reason = moved > 0 ? "reason_restocked" : p.Reason };
                     if (moved == 0) blocked.Add(item);
                 }
                 foreach (RouteItem item in candidates.Where(i => i.Remaining > 0 && !blocked.Contains(i)))
                 {
                     var c = candidate(item);
-                    yield return new Receipt { Item = item, Target = target, Reason = c.Cap > 0 && c.Existing >= c.Cap ? "同类补货已达上限" : "低于补货收益下界" };
+                    yield return new Receipt { Item = item, Target = target, Reason = c.Cap > 0 && c.Existing >= c.Cap ? "reason_cap" : "reason_score" };
                 }
             }
             if (finalize)
                 foreach (RouteItem item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
-                    yield return new Receipt { Item = item, Reason = "剩余 " + item.Remaining + " 件留在原处" };
+                    yield return new Receipt { Item = item, Reason = "reason_remaining" };
         }
     }
 }

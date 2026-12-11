@@ -1,0 +1,196 @@
+accept_categories,这个区域收哪些类别？
+access_both,允许放入、拿出
+access_failed,开关未保存：{0}
+access_off,未参与归仓
+access_put_only,只允许放入
+access_take_only,只允许拿出
+all_areas,‹ 所有储藏区
+area_last_run,上次整理：{0}
+area_title,智能归仓 · 储藏区
+areas_header,选择参与归仓的位置
+areas_help,放入、拿出分别控制。专用区域有初始预设；普通箱柜保持关闭，手动设置优先。
+back_to_area,‹ 返回区域设置
+busy,正在整理，请稍候。
+category_cards,门禁卡
+category_clear_limits,取消类别限制（保留排除项）
+category_count,{0} · 已选 {1}/{2}
+category_documents,文档
+category_food,食物饮料
+category_help,可多选 · 主类别选择整组标签 · 部分选中时点击补全
+category_household,日用品
+category_limit,限定接收类别…（可选）
+category_materials,材料
+category_medical,药品医疗
+category_modules,模组
+category_partial,部分 · {0}
+category_power,电池能源
+category_storage,储藏容器
+category_tile,{0}\n{1}/{2} 标签
+category_tools,工具
+category_weapons,武器弹药
+crate_help,物资箱已解锁：默认只允许拿出。按 Tab 将箱内物品归入已设置的区域；可手动关闭拿出。
+current_purpose,当前设置：{0}
+custom_preserved,之前的自定义分类已原样保留。选择上面的用途即可改用简单分类。
+done,完成
+exclude_categories,按类别排除…
+exclude_custom,自定义排除已保留；当前不会改写这些设置。
+exclude_help,例如：收日用品，但不收电池。这里只排除此区域，不影响其它储藏区。
+exclude_replace,改用点选排除
+exclude_sell,这些物品不要上架
+exclude_title,这些物品不要放进来
+excluded_categories,不接收这些类别
+filter_description,描述含「{0}」
+fridge_bonus_help,只选择游戏判定能获得本区加成的物品，不会把所有食品塞进来。需要供电，并由游戏在结算时施加加成。
+fridge_bonus_toggle,只收可增值物品（推荐）
+fridge_both,两个动作均已开启：按 Tab 先按需取成品，再补料。售货机满、缺电或达到上限时，多余成品继续保冷。
+fridge_chill,冷藏区
+fridge_chill_help,优先收纳饮料、配给水、指定瓶装水；Nudka 烈酒优先冷冻，放不下可冷藏。
+fridge_freeze,冷冻区
+fridge_freeze_help,优先收纳指定冰淇淋与 Nudka 烈酒；冷藏满后可收仍能获得冷藏加成的饮料。
+fridge_header,冰箱 · {0}
+fridge_help,冰箱需要补料并出成品时，请同时勾选下面两个开关。
+fridge_manual,已关闭增值筛选；请在下方指定普通收纳类别。游戏自身的接收限制仍然生效。
+fridge_purpose,{0} · 只收可增值物品
+fridge_put_only,当前只开启了放入：补入待加工物品，本区库存不被取走。需要成品上架时，同时开启允许拿出。
+fridge_take_only,当前只开启了拿出：成品按需出货，其余保冷。开启允许放入后，也会自动补料。
+inactive_areas,未参与的位置 · 点开后选择允许的动作
+key_config,配置快捷键（键名）
+key_config_help,默认 BackQuote（`，反引号）；配置鼠标指向的储藏区。
+key_sort,归仓快捷键（键名）
+key_sort_help,默认 Tab，可在游戏按键设置中重新绑定。
+last_result,上次整理结果
+limited_purpose,{0}（已限定类别）
+machine_ingredients,酿造原料区
+machine_input,加工原料区
+machine_module,模组区
+machine_output,产物输出区
+machine_power,电源区
+menu_config,智能归仓配置
+misc,其它杂物
+no_exclusions,还没有排除物品
+option_config,配置归仓动作与类别
+option_config_help,鼠标指向一个位置，分别允许放入、允许拿出，再选择收纳类别。没有指向时打开总览。
+option_high,高系数同类上限（0=不限）
+option_limits_help,边际分 = 售价 × 类别系数 × 0.5^机内同类件数。低系数 ≤0.5 默认1件，高系数默认2件；含机内已有库存。相对下界与绝对下界取较大值。随存档保存。
+option_low,低系数同类上限（0=不限）
+option_min,最低边际分数
+option_relative,相对下界（%）
+option_sort_help,执行本场景内的归仓。原版一键归仓同时启用时，新版暂停搬运。
+option_vending,售货机收益优先补货
+option_vending_help,只影响本模组归仓，关闭后停止向售货机补货。
+option_vending_title,智能归仓 · 售货机补货
+other_tags,其它具体标签
+pawned,典当中
+pick_exclude,＋ 点选要排除的物品
+pick_help,把窗口拖到一边，左键选择物品；右键结束。
+pick_include,＋ 再指定几种物品放这里
+pick_item,左键选择「{0}」 · 右键结束
+pick_protect,＋ 点选随身物品
+pick_stop,停止点选
+processing_default,按游戏规则自动补料
+processing_help,先尝试这里，放不下或游戏不接收时，再去售货机和普通储藏区。默认按游戏规则接收原料，无需再选类别。
+processing_purpose,加工优先 · {0}
+processing_sources,从已允许拿出的区域取料；即使原料已放在对应的日用品或材料区，也会优先补进这里。现有类别限制和右侧排除项仍然生效。
+processing_title,加工优先 · 自动补料
+protect,随身物品保护
+protect_help,点选要随身保留的物品种类；只保留某一件时，也可以直接用游戏的固定标记。
+protect_title,随身物品不要自动收走
+purpose_clear,清除用途
+purpose_custom,自定义分类（已保留）
+purpose_description,按描述筛选
+purpose_empty,尚未选择类别
+purpose_items,{0} 种指定物品
+purpose_many,{0}等 {1} 类
+purpose_unset,未指定用途
+put_in,允许放入
+put_in_off,放入已关闭，智能归仓不会向这里放东西。开启后可选择收纳类别或使用专用规则。
+put_in_refill,允许放入（补料）
+put_in_restock,允许放入（自动补货）
+reason_cap,同类补货已达上限
+reason_cold_changed,售货机缺电或冷藏加成已失效，保留成品
+reason_cold_ineligible,无法享受此分区加成
+reason_container,保留容器本体
+reason_excluded,本位置排除
+reason_in_fridge,已在对应冰箱分区
+reason_in_storage,已在对应储藏区
+reason_keep_cold,已加工，留在冰箱保冷
+reason_mismatch,接收条件不符
+reason_native_rejection,空间不足、形状放不下或原生条件拒收
+reason_no_target,没有匹配且允许放入的接收区
+reason_not_owned,非己方物品，不搬运
+reason_not_sellable,无法出售
+reason_permission,此位置未允许拿出或放入
+reason_pinned,物品已固定
+reason_placed,接收
+reason_protected,全局保护清单
+reason_quantity,来源数量已变化
+reason_refill_estimate,此位置本轮取货后的格子与堆叠变化无法精确预演，补入数量以实际执行为准
+reason_remaining,剩余物品留在原处
+reason_restocked,补货
+reason_same_area,已在此位置
+reason_score,低于补货收益下界
+reason_self,不能把容器放进自身
+reason_sorted,已归位
+reason_source_changed,来源物品状态已变化
+reason_source_limit,来源的原生保留数量或取货限制
+reason_source_locked,来源上锁或无法访问
+reason_special_estimate,特殊槽位：无法精确预演，以下去向为保守估算；执行时由原生检查
+reason_target_locked,位置上锁或无法访问
+remove,点击移除
+remove_named,{0} × 移除
+restock_area_off,自动补货已暂停。开启上方允许放入后生效；补货参数和排除物品仍可在这里设置。
+restock_detail,从已允许拿出的区域按收益补货。售货机使用一套设置，与游戏模组设置中的参数同步；同种达到上限就停止，不清空机内存货。
+restock_high,高成交率物品每种上限（0=不限）
+restock_low,低成交率物品每种上限（0=不限）
+restock_min,最低补货分数（0=不限制）
+restock_off,售货机自动补货开关已关闭，可在游戏模组设置中开启。
+restock_paused,补货暂停
+restock_relative,相对最佳候选下界 %（0=不限制）
+restock_saved,已保存 · 售货机补货设置
+restock_title,售货机 · 收益优先补货
+restock_yield,收益优先补货
+result_dest,{0}：归入 {1} 件
+result_help,按 Tab 整理后，这里会显示结果。
+routing_help,可加工原料优先补进已启用的加工区；普通物品已放对则保持原位。同种物品尽量集中，空间不足则保留原处。
+run_approximate, 部分特殊位置无法精确模拟，已在路径标注。
+run_area_empty,此区域没有可归类的物品
+run_area_missing,未从店内物品列表找到此区域
+run_area_moved,已移出 {0} 件
+run_area_not_source,此区域未作为拿出来源
+run_area_remaining,已移出 {0} 件，剩余 {1} 件
+run_cancelled,任务已取消；请重新预览。
+run_legacy,请停用原版一键归仓及两个伴随补丁，再使用智能归仓。
+run_moved,已归类 {0} 件，其余 {1} 件保持原位。
+run_never,尚未执行智能归仓。
+run_no_sources,没有允许拿出的可用位置。按反引号打开设置，分别选择允许放入、允许拿出。
+run_no_targets,没有允许放入且已指定用途的可用位置，物品保持原位。
+run_predicted,预计归类 {0} 件，其余 {1} 件保持原位。
+run_waiting,正在计算…
+sample_battery,电池
+sample_box,日用品收纳箱
+sample_tape,胶带
+saved_area,已保存 · {0}：{1}
+sell_categories,允许出售的类别
+slider_value,{0}：{1}
+sort_all,整理全部
+status_help,设置自动保存。{0} 配置区域 · {1} 整理全部物品
+storage_access_failed,归仓开关未保存，请重新打开配置。
+storage_after_hours,外出库存
+storage_back,后柜台
+storage_front,前柜台
+storage_hidden,隐蔽仓
+storage_hireling,雇员库存
+storage_key_missing,临时位置没有可保存的标识。
+storage_main,主库存
+storage_rule_invalid,条件过多或过深，不能保存此规则。
+storage_showcase,展示柜
+storage_slot,格子
+storage_temp,临时格子
+tags_hide,收起具体标签
+tags_show,展开具体标签
+take_only,只允许从这里拿出物品，自动寻找已经允许放入的合适位置。
+take_out,允许拿出
+take_out_finished,允许拿出（成品出货）
+take_out_unavailable,允许拿出（此位置不支持）
+title,智能归仓
+vending_purpose,售货机 · {0}

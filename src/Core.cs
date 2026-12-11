@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("v0.8.4 已启用；内嵌背包窗口锁不再阻止归仓，实际容器锁仍生效。");
+            Log("Smart Stash enabled.");
         }
         public void OnDisable()
         {
@@ -62,7 +62,7 @@ namespace SmartStash
                 }
                 else if (Settings.StashKey != KeyCode.None && Input.GetKeyDown(Settings.StashKey)) Runner.Start();
             }
-            catch (Exception e) { Runner.Cancel(); Editor.StopPick(); Core.Warn("操作已停止：" + e); }
+            catch (Exception e) { Runner.Cancel(); Editor.StopPick(); Core.Warn("Smart Stash stopped: " + e); }
         }
     }
 
@@ -85,16 +85,16 @@ namespace SmartStash
         internal static void Register()
         {
             ModConfig c = ModHelper.GetConfig(Core.Id);
-            stashKey = c.Define("keybind", "Tab", Section, () => "归仓快捷键（键名）", null, () => "默认 Tab，可在游戏按键设置中重新绑定。", false);
-            configKey = c.Define("configkey", "BackQuote", Section, () => "配置快捷键（键名）", null, () => "默认 BackQuote（`，反引号）；配置鼠标指向的储藏区。", false);
-            vendingEnabled = c.Define("vending", true, Section, () => "售货机收益优先补货", () => "只影响本模组归仓，关闭后停止向售货机补货。", false);
-            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "stash_key", () => "智能归仓", () => StashKey, v => stashKey.Set(v.ToString()), () => "执行本场景内的归仓。原版一键归仓同时启用时，新版暂停搬运。");
-            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "config_key", () => "配置归仓动作与类别", () => ConfigKey, v => configKey.Set(v.ToString()), () => "鼠标指向一个位置，分别允许放入、允许拿出，再选择收纳类别。没有指向时打开总览。");
-            ModHelper.AddGameOptionSection(Core.Id, "stock", () => "智能归仓 · 售货机补货");
-            Slider("min_score", "最低边际分数", () => Minimum, v => Minimum = v, 500, false);
-            Slider("rel_floor", "相对下界（%）", () => Relative, v => Relative = v, 100, true);
-            Slider("cap_low", "低系数同类上限（0=不限）", () => LowCap, v => LowCap = Mathf.RoundToInt(v), 9, true);
-            Slider("cap_high", "高系数同类上限（0=不限）", () => HighCap, v => HighCap = Mathf.RoundToInt(v), 9, true);
+            stashKey = c.Define("keybind", "Tab", Section, () => Loc.Get("key_sort"), null, () => Loc.Get("key_sort_help"), false);
+            configKey = c.Define("configkey", "BackQuote", Section, () => Loc.Get("key_config"), null, () => Loc.Get("key_config_help"), false);
+            vendingEnabled = c.Define("vending", true, Section, () => Loc.Get("option_vending"), () => Loc.Get("option_vending_help"), false);
+            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "stash_key", () => Loc.Get("title"), () => StashKey, v => stashKey.Set(v.ToString()), () => Loc.Get("option_sort_help"));
+            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "config_key", () => Loc.Get("option_config"), () => ConfigKey, v => configKey.Set(v.ToString()), () => Loc.Get("option_config_help"));
+            ModHelper.AddGameOptionSection(Core.Id, "stock", () => Loc.Get("option_vending_title"));
+            Slider("min_score", Loc.Get("option_min"), () => Minimum, v => Minimum = v, 500, false);
+            Slider("rel_floor", Loc.Get("option_relative"), () => Relative, v => Relative = v, 100, true);
+            Slider("cap_low", Loc.Get("option_low"), () => LowCap, v => LowCap = Mathf.RoundToInt(v), 9, true);
+            Slider("cap_high", Loc.Get("option_high"), () => HighCap, v => HighCap = Mathf.RoundToInt(v), 9, true);
             ModHelper.AddDebugFunction(Core.Id, ModHelper.DEBUG_CATEGORY_SPECIAL, "Smart Stash: Last Run", () => Core.Log(Runner.LastSummary), false);
         }
         private static void Slider(string key, string label, Func<float> get, Action<float> set, float max, bool whole)
@@ -102,7 +102,7 @@ namespace SmartStash
             ModHelper.AddGameOptionSlider(Core.Id, "stock", key, () => label, get, v =>
             {
                 v = Mathf.Clamp(v, 0, max); set(v); SaveStock(StockSnapshot());
-            }, 0, max, whole, () => "边际分 = 售价 × 类别系数 × 0.5^机内同类件数。低系数 ≤0.5 默认1件，高系数默认2件；含机内已有库存。相对下界与绝对下界取较大值。随存档保存。");
+            }, 0, max, whole, () => Loc.Get("option_limits_help"));
         }
         internal static void SaveStock(StockOptions options)
         {

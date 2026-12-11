@@ -176,7 +176,7 @@ internal static class RoutingTests
         var pending = Item("pending", 1, "FOOD"); pending.SourceKey = "chill"; pending.SourceCold = ColdZone.Chill; pending.ChillBonus = 20;
         var space = new Space { Free = new Dictionary<string, int> { { "chill", 10 }, { "vending", 10 }, { "food", 10 } } };
         var receipts = AreaPolicy.Sort(new List<RouteItem> { finished, pending }, targets, space, new StockOptions { Enabled = true, HighCap = 1 }).ToList();
-        Check(receipts.Where(r => r.Item == finished).Sum(r => r.Moved) == 1 && finished.Remaining == 2 && finished.HoldReason.Contains("保冷"), "remove-only fridge exports demand and keeps leftover finished stock without insert permission");
+        Check(receipts.Where(r => r.Item == finished).Sum(r => r.Moved) == 1 && finished.Remaining == 2 && finished.HoldReason == "reason_keep_cold", "remove-only fridge exports demand and keeps leftover finished stock without insert permission");
         Check(!receipts.Any(r => r.Item == pending && r.Moved > 0), "remove-only fridge keeps unfinished goods pending instead of draining them to ordinary storage");
         Check(!receipts.Any(r => r.Target == chill && r.Moved > 0), "remove-only fridge is never a refill destination");
         accessByKey["chill"] = new AreaAccess { Insert = true };
@@ -208,7 +208,7 @@ internal static class RoutingTests
         var receipts = AreaPolicy.Sort(new List<RouteItem> { raw, finished }, areas, space, options).ToList();
         var moves = receipts.Where(r => r.Moved > 0).ToList();
         Check(moves.Where(r => r.Item == finished && r.Target == vending).Sum(r => r.Moved) == 2 && finished.Remaining == 8, "export only vending demand from ten finished units");
-        Check(finished.HoldReason.Contains("保冷") && !moves.Any(r => r.Item == finished && r.Target != vending), "unused finished units remain cold without bouncing into another area");
+        Check(finished.HoldReason == "reason_keep_cold" && !moves.Any(r => r.Item == finished && r.Target != vending), "unused finished units remain cold without bouncing into another area");
         Check(moves.Last().Item == raw && moves.Last().Target == chill && raw.Remaining == 0, "raw goods refill space released by finished exports in same run");
         Check(moves.Take(2).All(r => r.Item == finished) && moves.Sum(r => r.Moved) == 4, "finished exports precede raw refill with each unit moved only once");
         finished = ready(4); raw = fresh(); space.Free["chill"] = 0; space.Stock["vending:juice"] = 2;
@@ -216,13 +216,13 @@ internal static class RoutingTests
         Check(!receipts.Any(r => r.Item == finished && r.Moved > 0) && finished.Remaining == 4, "existing vending cap leaves all finished goods cold");
         finished = ready(4); space.Stock["vending:juice"] = 0; space.Free["vending"] = 0;
         receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
-        Check(!receipts.Any(r => r.Moved > 0) && finished.HoldReason.Contains("保冷"), "full vending machine does not remove finished goods");
+        Check(!receipts.Any(r => r.Moved > 0) && finished.HoldReason == "reason_keep_cold", "full vending machine does not remove finished goods");
         finished = ready(4); space.Free["vending"] = 10; vending.Rule.Reject = Leaf("item", "juice");
         receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
         Check(!receipts.Any(r => r.Moved > 0), "vending exclusion keeps finished goods in fridge");
         vending.Rule.Reject = Group("any"); vending.VendingPowered = false; finished = ready(4);
         receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
-        Check(!receipts.Any(r => r.Moved > 0) && finished.HoldReason.Contains("保冷"), "unpowered vending cannot export cold finished goods through later stage");
+        Check(!receipts.Any(r => r.Moved > 0) && finished.HoldReason == "reason_keep_cold", "unpowered vending cannot export cold finished goods through later stage");
         vending.VendingPowered = true; finished = ready(4); options.Enabled = false;
         receipts = AreaPolicy.Sort(new List<RouteItem> { finished }, areas, space, options).ToList();
         Check(!receipts.Any(r => r.Moved > 0), "disabled restocking preserves finished fridge goods");
@@ -269,7 +269,7 @@ internal static class RoutingTests
         Check(receipts.Single(r => r.Moved > 0).Target == freeze, "spirit in wrong fridge zone can move to better zone");
         drink = Item("drink", 1, "FOOD"); drink.ChillBonus = 20; drink.SourceKey = "chill";
         receipts = AreaPolicy.Sort(new List<RouteItem> { drink }, areas, space, options).ToList();
-        Check(!receipts.Any(r => r.Moved > 0) && drink.HoldReason.Contains("冰箱"), "correct fridge contents are preserved instead of restocked into vending");
+        Check(!receipts.Any(r => r.Moved > 0) && drink.HoldReason == "reason_in_fridge", "correct fridge contents are preserved instead of restocked into vending");
         drink = Item("drink", 1, "FOOD"); drink.ChillBonus = 20;
         chill.Rule.Reject = Leaf("item", "drink");
         Check(!AreaPolicy.Accepts(drink, chill), "fridge gain never overrides local exclusion");
@@ -287,18 +287,18 @@ internal static class RoutingTests
     }
     private static void Categories()
     {
-        var household = CategoryGroups.All.Single(c => c.Name == "日用品");
-        var storage = CategoryGroups.All.Single(c => c.Name == "储藏容器");
+        var household = CategoryGroups.All.Single(c => c.NameKey == "category_household");
+        var storage = CategoryGroups.All.Single(c => c.NameKey == "category_storage");
         var separate = new Rule(); CategoryGroups.Toggle(separate, household);
         Check(separate.Matches(new[] { "HOUSEHOLD_GOOD" }, "daily", "") && !separate.Matches(new[] { "STORAGE" }, "box", ""), "household preset never includes storage containers");
         CategoryGroups.Toggle(separate, storage); CategoryGroups.Toggle(separate, household);
         Check(separate.Matches(new[] { "STORAGE" }, "box", "") && !separate.Matches(new[] { "HOUSEHOLD_GOOD" }, "daily", ""), "storage preset remains selected independently of household");
-        var medical = CategoryGroups.All.Single(c => c.Name == "药品医疗");
-        var material = CategoryGroups.All.Single(c => c.Name == "材料");
-        var documents = CategoryGroups.All.Single(c => c.Name == "文档");
-        var accessCards = CategoryGroups.All.Single(c => c.Name == "门禁卡");
-        var weapons = CategoryGroups.All.Single(c => c.Name == "武器弹药");
-        var modules = CategoryGroups.All.Single(c => c.Name == "模组");
+        var medical = CategoryGroups.All.Single(c => c.NameKey == "category_medical");
+        var material = CategoryGroups.All.Single(c => c.NameKey == "category_materials");
+        var documents = CategoryGroups.All.Single(c => c.NameKey == "category_documents");
+        var accessCards = CategoryGroups.All.Single(c => c.NameKey == "category_cards");
+        var weapons = CategoryGroups.All.Single(c => c.NameKey == "category_weapons");
+        var modules = CategoryGroups.All.Single(c => c.NameKey == "category_modules");
         var documentArea = new Rule(); CategoryGroups.Toggle(documentArea, documents);
         Check(documentArea.Matches(new[] { "DOCUMENT" }, "document", "") && !documentArea.Matches(new[] { "ACCESS_CARD" }, "card", ""), "document category does not include access cards");
         CategoryGroups.Toggle(documentArea, accessCards); CategoryGroups.Toggle(documentArea, documents);
@@ -366,7 +366,7 @@ internal static class RoutingTests
         AreaFilters.ToggleType(purpose, "MEDICAL");
         Check(purpose.Positive.Children.Count == 1 && purpose.Positive.Children[0].Value == "MEDICAL", "first selection after clearing purpose starts fresh");
         foreach (string type in new[] { "TOOL", "MATERIAL", "HOUSEHOLD_GOOD" }) AreaFilters.ToggleType(purpose, type);
-        Check(AreaFilters.Purpose(purpose, t => t).Contains("4 类"), "summary indicates selections beyond three categories");
+        Check(AreaFilters.Purpose(purpose, t => t).Contains("purpose_many"), "summary indicates selections beyond three categories");
         var daily = Target("daily", Leaf("type", "HOUSEHOLD_GOOD"));
         var material = Target("material", Leaf("type", "MATERIAL"));
         var battery = Item("battery", 2, "MATERIAL"); battery.SourceKey = "daily";
@@ -375,7 +375,7 @@ internal static class RoutingTests
         Check(receipts.Single(r => r.Moved > 0).Target == material, "misfiled item reclassified without user configuring source");
         var correct = Item("cleaner", 1, "HOUSEHOLD_GOOD"); correct.SourceKey = "daily";
         receipts = AreaPolicy.Sort(new List<RouteItem> { correct }, new List<RouteTarget> { daily }, space, new StockOptions()).ToList();
-        Check(!receipts.Any(r => r.Moved > 0) && correct.HoldReason == "已在对应储藏区", "correctly filed items stay put");
+        Check(!receipts.Any(r => r.Moved > 0) && correct.HoldReason == "reason_in_storage", "correctly filed items stay put");
         var special = Target("battery-area", Leaf("item", "battery"));
         battery = Item("battery", 1, "HOUSEHOLD_GOOD"); battery.SourceKey = "daily";
         space = new Space { Free = new Dictionary<string, int> { { "daily", 5 }, { "battery-area", 5 } } };
@@ -423,6 +423,13 @@ internal static class RoutingTests
         var exact = Leaf("item", "battery");
         Check(exact.Matches(new FilterFacts { Id = "battery", Name = "电池" }), "exact ID matches localized item");
         Check(!exact.Matches(new FilterFacts { Id = "large-battery", Name = "大电池" }), "exact ID doesn't exclude similar names");
+        var picked = new FilterNode();
+        Check(picked.AddItem("battery") && !picked.AddItem("battery"), "picking adds one stable item identifier");
+        var savedPick = FilterNode.Parse(picked.Serialize());
+        Check(savedPick.Matches(new FilterFacts { Id = "battery", Name = "Battery" }) &&
+            savedPick.Matches(new FilterFacts { Id = "battery", Name = "电池" }) &&
+            !savedPick.Matches(new FilterFacts { Id = "battery_pack", Name = "Battery" }),
+            "saved picks survive language changes and distinguish identifiers with the same name");
         var exactName = Leaf("name", "电池");
         Check(exactName.Matches(new FilterFacts { Name = "电池" }) && !exactName.Matches(new FilterFacts { Name = "大电池" }) && !exactName.Matches(new FilterFacts { Name = "电池组" }), "picked full names never match prefix or suffix variants");
         Check(FilterNode.Parse(exactName.Serialize()).Matches(new FilterFacts { Name = "电池" }), "full picked name survives save roundtrip");
@@ -449,7 +456,7 @@ internal static class RoutingTests
         var battery = Item("battery", 2, "HOUSEHOLD_GOOD", "MATERIAL"); var cleaner = Item("cleaner", 1, "HOUSEHOLD_GOOD");
         var space = new Space { Free = new Dictionary<string, int> { { "daily", 3 }, { "material", 3 } } };
         var receipts = Run(new List<RouteItem> { battery, cleaner }, new List<RouteTarget> { daily, material }, space);
-        Check(receipts.Any(x => x.Item == battery && x.Target == daily && x.Reason == "本位置排除"), "local rejection explained");
+        Check(receipts.Any(x => x.Item == battery && x.Target == daily && x.Reason == "reason_excluded"), "local rejection explained");
         Check(receipts.Single(x => x.Item == battery && x.Moved > 0).Target == material, "excluded item still reaches later target");
         Check(receipts.Single(x => x.Item == cleaner && x.Moved > 0).Target == daily, "category minus exact item works");
         RouteTarget a = Target("a"), b = Target("b"), fallback = Target("fallback"); fallback.Fallback = true;
@@ -471,10 +478,10 @@ internal static class RoutingTests
         Check(receipts.Count == 1 && receipts[0].Target == null && protectedItem.Remaining == 3, "global protection overrides fallback");
         var already = Item("already", 1); already.SourceKey = "a";
         receipts = Run(new List<RouteItem> { already }, new List<RouteTarget> { a, fallback }, new Space { Free = new Dictionary<string, int> { { "a", 1 }, { "fallback", 1 } } });
-        Check(!receipts.Any(x => x.Moved > 0) && already.HoldReason == "已归位", "already placed item cannot drain to fallback");
+        Check(!receipts.Any(x => x.Moved > 0) && already.HoldReason == "reason_sorted", "already placed item cannot drain to fallback");
         var retained = Item("retained", 2);
         receipts = Run(new List<RouteItem> { retained }, new List<RouteTarget> { a }, new Space { Free = new Dictionary<string, int> { { "a", 0 } } });
-        Check(retained.Remaining == 2 && receipts.Last().Reason.Contains("留在原处"), "no capacity retains remainder with explanation");
+        Check(retained.Remaining == 2 && receipts.Last().Reason == "reason_remaining", "no capacity retains remainder with explanation");
         var vending = Target("vending"); vending.Vending = true;
         var cheap = Item("cheap", 1); cheap.Price = 15;
         var good = Item("good", 4); good.Price = 21; good.SourceKey = "second-source";
@@ -486,6 +493,6 @@ internal static class RoutingTests
         Check(receipts.Where(x => x.Target == fallback).Sum(x => x.Moved) == 4, "vending leftovers continue to fallback");
         good.Remaining = 4; space = new Space { Free = new Dictionary<string, int> { { "vending", 10 }, { "fallback", 10 } }, Stock = new Dictionary<string, int> { { "vending:good", 2 } } };
         receipts = Run(new List<RouteItem> { good }, new List<RouteTarget> { vending, fallback }, space, options);
-        Check(receipts.Any(x => x.Target == vending && x.Reason.Contains("已达上限")) && receipts.Where(x => x.Target == vending).Sum(x => x.Moved) == 0, "existing stock cap explained and enforced");
+        Check(receipts.Any(x => x.Target == vending && x.Reason == "reason_cap") && receipts.Where(x => x.Target == vending).Sum(x => x.Moved) == 0, "existing stock cap explained and enforced");
     }
 }

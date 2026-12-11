@@ -25,6 +25,14 @@ namespace SmartStash
         internal bool Not;
         internal List<FilterNode> Children = new List<FilterNode>();
         internal bool Group { get { return Kind == "any" || Kind == "all"; } }
+        // New picks use the item identifier. Existing name and text rules retain their matching semantics.
+        internal bool AddItem(string id)
+        {
+            if (string.IsNullOrEmpty(id) || Children.Any(child => child.Kind == "item" && child.Value == id))
+                return false;
+            Children.Add(new FilterNode { Kind = "item", Value = id });
+            return true;
+        }
         internal bool Matches(FilterFacts f)
         {
             bool result;

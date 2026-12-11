@@ -1,0 +1,89 @@
+accept_categories,Допустимые категории
+access_both,Размещение и изъятие
+access_off,Неактивно
+access_put_only,Только размещение
+access_take_only,Только изъятие
+all_areas,‹ Все зоны
+area_last_run,Последняя сортировка: {0}
+area_title,Smart Stash · Зоны хранения
+areas_header,Выберите зоны хранения
+areas_help,Настройте размещение и изъятие отдельно. У особых зон есть исходные настройки. Обычные контейнеры изначально неактивны. Ваши настройки имеют приоритет.
+back_to_area,‹ Настройки зоны
+busy,Идёт сортировка…
+category_cards,Карты доступа
+category_count,{0} · Выбрано {1}/{2}
+category_documents,Документы
+category_food,Еда и напитки
+category_household,Хозяйственные товары
+category_materials,Материалы
+category_medical,Медицинские товары
+category_modules,Модули
+category_partial,Частично · {0}
+category_power,Батареи и питание
+category_storage,Контейнеры
+category_tile,{0}\nТеги: {1}/{2}
+category_tools,Инструменты
+category_weapons,Оружие и боеприпасы
+current_purpose,Текущие настройки: {0}
+done,Готово
+exclude_categories,Исключить по категории…
+exclude_sell,Исключить из продажи
+exclude_title,Исключаемые предметы
+excluded_categories,Исключённые категории
+fridge_bonus_toggle,Только предметы с бонусом
+fridge_chill,Холодильник
+fridge_freeze,Морозильник
+inactive_areas,"Неактивные зоны · Выберите зону, чтобы разрешить перенос"
+key_config,Клавиша настройки
+key_sort,Клавиша сортировки
+last_result,Последняя сортировка
+machine_ingredients,Ингредиенты для варки
+machine_input,Вход сырья
+machine_module,Слоты модулей
+machine_output,Выход продукции
+machine_power,Слоты питания
+menu_config,Настроить Smart Stash
+misc,Разное
+no_exclusions,Нет исключённых предметов
+option_config,Настроить Smart Stash
+option_vending,Пополнять автомат по выгоде
+other_tags,Другие теги
+pick_exclude,＋ Выбрать исключения
+pick_help,"Отодвиньте окно. Левая кнопка выбирает предмет, правая завершает выбор."
+pick_include,＋ Выбрать допустимые
+pick_item,ЛКМ: выбрать «{0}» · ПКМ: завершить
+pick_protect,＋ Выбрать для защиты
+pick_stop,Завершить выбор
+protect,Защитить предметы
+protect_title,Оставить предметы при себе
+purpose_clear,Сбросить категории
+purpose_custom,Пользовательское правило
+purpose_empty,Категории не выбраны
+purpose_unset,Назначение не задано
+put_in,Размещать
+put_in_refill,Размещать (сырьё)
+put_in_restock,Размещать (пополнять)
+remove,"Нажмите, чтобы убрать"
+remove_named,{0} × Убрать
+restock_paused,Пополнение приостановлено
+restock_saved,Настройки автомата сохранены
+restock_title,Торговый автомат · Пополнение по выгоде
+restock_yield,Пополнять по выгоде
+result_dest,{0}: размещено {1}
+result_help,"Разложите предметы, чтобы увидеть здесь результат."
+run_moved,Перемещено: {0}. Осталось на месте: {1}.
+run_no_sources,Нет доступных зон для изъятия. Откройте настройки Smart Stash.
+run_no_targets,Нет подходящих зон для размещения. Предметы остались на месте.
+run_predicted,Ожидается перемещение: {0}. Останется на месте: {1}.
+run_waiting,Расчёт…
+saved_area,Сохранено · {0}: {1}
+sell_categories,Категории для продажи
+sort_all,Разложить всё
+status_help,Автосохранение. {0}: Настроить зону · {1}: Разложить всё
+tags_hide,Скрыть теги
+tags_show,Показать теги
+take_out,Изымать
+take_out_finished,Изымать (готовая продукция)
+take_out_unavailable,Изымать (здесь недоступно)
+title,Smart Stash
+vending_purpose,Торговый автомат · {0}

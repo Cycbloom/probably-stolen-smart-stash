@@ -26,7 +26,7 @@ namespace SmartStash
         { return Zone(grid) != ColdZone.None && ModHelper.GetModData(Core.Id, "cold:" + Storage.Key(grid), "smart") != "custom"; }
         internal static void SetSmart(GameInventory grid, bool smart)
         { Storage.SaveSetting("cold:" + Storage.Key(grid), smart ? "smart" : "custom"); }
-        internal static string Name(ColdZone zone) { return zone == ColdZone.Chill ? "冷藏区" : "冷冻区"; }
+        internal static string Name(ColdZone zone) { return zone == ColdZone.Chill ? Loc.Get("fridge_chill") : Loc.Get("fridge_freeze"); }
         internal static int Bonus(RouteItem item, ColdZone zone)
         { return zone == ColdZone.Chill ? item.ChillBonus : zone == ColdZone.Freeze ? item.FreezeBonus : 0; }
         private static bool Active(GameItem item, string id)

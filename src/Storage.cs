@@ -65,7 +65,7 @@ namespace SmartStash
             if (r != null) { if (r.Input) r.Output = false; return r; }
             if (current != null)
             {
-                Core.Warn("位置规则损坏，已停止此位置参与整理：" + key);
+                Core.Warn("Invalid storage rule. Sorting disabled for area: " + key);
                 return new Rule { Receive = new FilterNode(), Reject = new FilterNode() };
             }
             // Import on first use too: supports enabling the new mod mid-session.
@@ -81,9 +81,9 @@ namespace SmartStash
         internal static void Save(GameInventory grid, Rule rule)
         {
             string key = Key(grid);
-            if (key == null) throw new InvalidOperationException("临时位置没有可保存的标识。");
+            if (key == null) throw new InvalidOperationException(Loc.Get("storage_key_missing"));
             string raw = rule.Serialize();
-            if (Rule.Parse(raw) == null) throw new InvalidOperationException("条件过多或过深，不能保存此规则。");
+            if (Rule.Parse(raw) == null) throw new InvalidOperationException(Loc.Get("storage_rule_invalid"));
             if (ModHelper.GetModData(Core.Id, key, null) != raw) { ModHelper.SetModData(Core.Id, key, raw); Revision++; }
         }
         internal static string Display(GameInventory grid, Rule rule)
@@ -92,13 +92,13 @@ namespace SmartStash
             string key = Key(grid);
             switch (key)
             {
-                case "r:root": return "主库存";
-                case "r:backInv": return "后柜台";
-                case "r:frontInv": return "前柜台";
-                case "r:hidden": return "隐蔽仓";
-                case "r:showcase": return "展示柜";
-                case "r:afterhour": return "外出库存";
-                case "r:hireling": return "雇员库存";
+                case "r:root": return Loc.Get("storage_main");
+                case "r:backInv": return Loc.Get("storage_back");
+                case "r:frontInv": return Loc.Get("storage_front");
+                case "r:hidden": return Loc.Get("storage_hidden");
+                case "r:showcase": return Loc.Get("storage_showcase");
+                case "r:afterhour": return Loc.Get("storage_after_hours");
+                case "r:hireling": return Loc.Get("storage_hireling");
             }
             return Name(grid);
         }
@@ -149,9 +149,9 @@ namespace SmartStash
         internal static void SaveAccess(GameInventory grid, AreaAccess access)
         {
             string key = Key(grid);
-            if (key == null) throw new InvalidOperationException("临时位置没有可保存的标识。");
+            if (key == null) throw new InvalidOperationException(Loc.Get("storage_key_missing"));
             string raw = access.Serialize(); SaveSetting("access:" + key, raw);
-            if (ModHelper.GetModData(Core.Id, "access:" + key, null) != raw) throw new InvalidOperationException("归仓开关未保存，请重新打开配置。");
+            if (ModHelper.GetModData(Core.Id, "access:" + key, null) != raw) throw new InvalidOperationException(Loc.Get("storage_access_failed"));
         }
         internal static bool RemoveSupported(GameInventory grid)
         {
@@ -194,7 +194,7 @@ namespace SmartStash
                 }
                 ModHelper.SetModDataBool(Core.Id, "area_mode_v1", true); Revision++;
             }
-            if (imported > 0) Core.Log("已复制 " + imported + " 个旧位置规则（含排除与且/或）；原数据保留。");
+            if (imported > 0) Core.Log("Imported " + imported + " legacy area rules. The original data is retained.");
         }
         internal static bool Accessible(GameInventory grid, bool input)
         {
@@ -254,7 +254,7 @@ namespace SmartStash
             if (zone != ColdZone.None) return p.GetDisplayName(false) + " / " + Fridge.Name(zone);
             string role = MachineAreas.Label(MachineAreas.Role(grid));
             if (p != null && role.Length > 0) return p.GetDisplayName(false) + " / " + role;
-            return p == null ? (Key(grid) ?? "临时格子") : p.GetDisplayName(false) + " / " + (grid.identifier ?? "格子");
+            return p == null ? (Key(grid) ?? Loc.Get("storage_temp")) : p.GetDisplayName(false) + " / " + (grid.identifier ?? Loc.Get("storage_slot"));
         }
     }
 }

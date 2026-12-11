@@ -91,7 +91,7 @@ internal static class PreviewTests
         var coldTarget = Target(sourceGrid); coldTarget.Key = "cold";
         Check(p.Put(Route(completed), saleTarget, 1).Amount == 1 && p.Existing(coldTarget, "completed") == 0, "preview counts exported cold stock as removed without changing native stock");
         var refill = p.Put(Route(Item("raw", 1)), coldTarget, 1);
-        Check(refill.Amount == 0 && report.Approximate && refill.Reason.Contains("实际执行"), "freed-cell refill preview is explicitly conservative instead of claiming exact native occupancy");
+        Check(refill.Amount == 0 && report.Approximate && refill.Reason == "reason_refill_estimate", "freed-cell refill preview is explicitly conservative instead of claiming exact native occupancy");
         Check(completed.unitCount == 1 && completed.parentInventory == sourceGrid && sourceGrid.childItems.Count == 1, "cold export preview never detaches actual fridge contents");
         return checks;
     }

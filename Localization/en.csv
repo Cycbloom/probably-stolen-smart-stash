@@ -1,0 +1,196 @@
+accept_categories,Categories to accept
+access_both,Put In and Take Out
+access_failed,Could not save: {0}
+access_off,Inactive
+access_put_only,Put In only
+access_take_only,Take Out only
+all_areas,‹ All Areas
+area_last_run,Last sort: {0}
+area_title,Smart Stash · Storage Areas
+areas_header,Choose storage areas
+areas_help,Set Put In and Take Out separately. Special areas have defaults. Ordinary containers start inactive. Your settings take priority.
+back_to_area,‹ Area Settings
+busy,Sorting…
+category_cards,Access Cards
+category_clear_limits,Clear Category Limits
+category_count,{0} · {1}/{2} selected
+category_documents,Documents
+category_food,Food & Drink
+category_help,Select multiple categories. Click a category to select all its tags.
+category_household,Household Goods
+category_limit,Limit Categories… (optional)
+category_materials,Materials
+category_medical,Medical
+category_modules,Modules
+category_partial,Partial · {0}
+category_power,Batteries & Power
+category_storage,Containers
+category_tile,{0}\n{1}/{2} tags
+category_tools,Tools
+category_weapons,Weapons & Ammo
+crate_help,Unlocked supply crates allow Take Out by default. Sorting moves contents to eligible areas. You can turn Take Out off here.
+current_purpose,Current settings: {0}
+custom_preserved,Your custom rule is saved. Choose a category above to replace it.
+done,Done
+exclude_categories,Exclude by Category…
+exclude_custom,Your custom exclusions are still active.
+exclude_help,"Exclusions apply only here. For example, accept household goods and exclude batteries."
+exclude_replace,Replace with Picked Items
+exclude_sell,Items to keep off sale
+exclude_title,Items to exclude
+excluded_categories,Excluded Categories
+filter_description,Description contains “{0}”
+fridge_bonus_help,The powered fridge accepts eligible items and applies the bonus during normal processing.
+fridge_bonus_toggle,Bonus-Eligible Items Only
+fridge_both,"Sorting supplies finished stock first, then refills the fridge. Excess stock stays cold when vending is full, unpowered or at its limit."
+fridge_chill,Fridge
+fridge_chill_help,"Chill drinks and eligible bottled or ration water. Nudka goes in the freezer first, then the fridge if the freezer is full."
+fridge_freeze,Freezer
+fridge_freeze_help,Freeze eligible ice cream and Nudka first. The freezer takes eligible drinks when the fridge is full.
+fridge_header,Refrigeration · {0}
+fridge_help,Enable both actions to refill the fridge and take out finished stock.
+fridge_manual,Choose categories below. The game's acceptance rules still apply.
+fridge_purpose,{0} · Bonus-eligible only
+fridge_put_only,Put In refills this compartment. Enable Take Out to supply finished stock as well.
+fridge_take_only,Take Out supplies finished stock as needed and keeps the rest cold. Enable Put In to refill the fridge.
+inactive_areas,Inactive areas · Select an area to allow transfers
+key_config,Configure key
+key_config_help,Defaults to backtick. Use it to configure the targeted storage area.
+key_sort,Sort key
+key_sort_help,Defaults to Tab. Change it in the game's key bindings.
+last_result,Last Sort
+limited_purpose,{0} (categories limited)
+machine_ingredients,Brewing Ingredients
+machine_input,Processing Input
+machine_module,Module Slots
+machine_output,Output
+machine_power,Power Slots
+menu_config,Configure Smart Stash
+misc,Miscellaneous
+no_exclusions,No excluded items
+option_config,Configure Smart Stash
+option_config_help,"Point at storage to set transfer permissions and categories. With no target, this opens the overview."
+option_high,High multiplier limit (0 = unlimited)
+option_limits_help,Score = price × category multiplier × 0.5 per identical unit already stocked. Default limits are 1 for multipliers up to 0.5 and 2 otherwise. The higher minimum score applies. Saved per run.
+option_low,Low multiplier limit (0 = unlimited)
+option_min,Minimum marginal score
+option_relative,Relative minimum (%)
+option_sort_help,Sort the current area. Transfers are paused while One-Key Stash is enabled.
+option_vending,Restock vending by value
+option_vending_help,Controls vending restock during Smart Stash sorting.
+option_vending_title,Smart Stash · Vending Restock
+other_tags,Other Tags
+pawned,Pawned
+pick_exclude,＋ Pick Items to Exclude
+pick_help,Drag the window aside. Left-click items to select them and right-click to finish.
+pick_include,＋ Pick Items to Accept
+pick_item,Left-click to pick “{0}” · Right-click to finish
+pick_protect,＋ Pick Items to Protect
+pick_stop,Stop Picking
+processing_default,Use the game's rules to refill inputs
+processing_help,Sorting tries this area before vending and ordinary storage. It uses the game's acceptance rules by default.
+processing_purpose,Processing first · {0}
+processing_sources,"Ingredients come from areas that allow Take Out, including matching storage. Category limits and exclusions still apply."
+processing_title,Processing · Refill Inputs First
+protect,Protect Items
+protect_help,"Pick item types to protect. To protect an individual item, use the game's pin feature."
+protect_title,Keep Items with You
+purpose_clear,Clear Categories
+purpose_custom,Custom rule
+purpose_description,Filter by description
+purpose_empty,No categories selected
+purpose_items,{0} picked item types
+purpose_many,{0} and more ({1} categories)
+purpose_unset,No purpose set
+put_in,Put In
+put_in_off,Enable Put In to accept items here using categories or special rules.
+put_in_refill,Put In (refill)
+put_in_restock,Put In (restock)
+reason_cap,Restock limit reached
+reason_cold_changed,Finished stock kept because power or the cold bonus was lost
+reason_cold_ineligible,Ineligible for this compartment's bonus
+reason_container,Container stays in place
+reason_excluded,Excluded here
+reason_in_fridge,Already in the correct fridge compartment
+reason_in_storage,Already in suitable storage
+reason_keep_cold,Finished stock stays cold
+reason_mismatch,Does not match destination rules
+reason_native_rejection,"No room, poor fit or rejected by the game"
+reason_no_target,No matching destination allows Put In
+reason_not_owned,Item is not owned
+reason_not_sellable,Cannot be sold
+reason_permission,Put In or Take Out is disabled
+reason_pinned,Item is pinned
+reason_placed,Stored
+reason_protected,Item is protected
+reason_quantity,Source quantity changed
+reason_refill_estimate,Space freed by outgoing items cannot be predicted exactly. Actual refill amounts may vary.
+reason_remaining,Remaining items stayed in place
+reason_restocked,Restocked
+reason_same_area,Already in this area
+reason_score,Below minimum restock score
+reason_self,A container cannot go inside itself
+reason_sorted,Already sorted
+reason_source_changed,Source item changed
+reason_source_limit,The game limits how much can be taken out
+reason_source_locked,Source is locked or inaccessible
+reason_special_estimate,Special slot: estimated conservatively. The game checks the move during sorting.
+reason_target_locked,Destination is locked or inaccessible
+remove,Click to remove
+remove_named,{0} × Remove
+restock_area_off,Enable Put In to resume restocking. You can edit limits and exclusions anytime.
+restock_detail,Restocking draws from areas that allow Take Out. These settings are shared with the mod options. Existing stock counts toward each limit.
+restock_high,High sale chance limit per item (0 = unlimited)
+restock_low,Low sale chance limit per item (0 = unlimited)
+restock_min,Minimum restock score (0 = off)
+restock_off,Enable vending restock in the mod options.
+restock_paused,Restocking paused
+restock_relative,Minimum % of best score (0 = off)
+restock_saved,Vending settings saved
+restock_title,Vending · Restock by Value
+restock_yield,Restock by value
+result_dest,{0}: {1} stored
+result_help,Sort items to see the results here.
+routing_help,Sorting refills enabled processors first and leaves correctly stored items in place. It groups identical items where space permits.
+run_approximate,Some special slots are marked as estimates.
+run_area_empty,No sortable items in this area
+run_area_missing,Area was not found in the inventory scan
+run_area_moved,Moved out: {0}
+run_area_not_source,This area was not used as a source
+run_area_remaining,"Moved out: {0}, remaining: {1}"
+run_cancelled,Sort cancelled. Run the preview again.
+run_legacy,Disable One-Key Stash and its companion patches before sorting with Smart Stash.
+run_moved,Moved: {0}. Left in place: {1}.
+run_never,No sort has run yet.
+run_no_sources,No available area allows Take Out. Open Smart Stash settings to configure transfers.
+run_no_targets,No eligible area allows Put In. Items stayed where they were.
+run_predicted,Estimated to move: {0}. Remaining in place: {1}.
+run_waiting,Calculating…
+sample_battery,Battery
+sample_box,Household Storage
+sample_tape,Tape
+saved_area,Saved · {0}: {1}
+sell_categories,Categories to sell
+slider_value,{0}: {1}
+sort_all,Sort All
+status_help,Changes save automatically. {0}: Configure area · {1}: Sort all
+storage_access_failed,Transfer settings were not saved. Reopen the area and try again.
+storage_after_hours,After-Hours Inventory
+storage_back,Back Counter
+storage_front,Front Counter
+storage_hidden,Hidden Storage
+storage_hireling,Employee Inventory
+storage_key_missing,This temporary area has no persistent identifier.
+storage_main,Main Inventory
+storage_rule_invalid,This rule is too complex to save.
+storage_showcase,Display Case
+storage_slot,Slot
+storage_temp,Temporary Slot
+tags_hide,Hide Tags
+tags_show,Show Tags
+take_only,Items can leave this area and move to eligible destinations.
+take_out,Take Out
+take_out_finished,Take Out (finished stock)
+take_out_unavailable,Take Out (unavailable here)
+title,Smart Stash
+vending_purpose,Vending · {0}

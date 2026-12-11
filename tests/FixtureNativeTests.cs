@@ -93,15 +93,15 @@ internal static class FixtureNativeTests
         }
         finally { storeField.SetValue(null, previousStore); Storage.Revision = previousRevision; }
         var report = new RouteReport();
-        Check(Runner.AreaStatus(report, before).Contains("未从店内物品列表"), "area feedback distinguishes missing discovery from transfer refusal");
+        Check(Runner.AreaStatus(report, before).Contains("run_area_missing"), "area feedback distinguishes missing discovery from transfer refusal");
         report.ScannedKeys.Add(before);
-        Check(Runner.AreaStatus(report, before).Contains("未作为拿出来源"), "area feedback distinguishes action/source gate");
+        Check(Runner.AreaStatus(report, before).Contains("run_area_not_source"), "area feedback distinguishes action/source gate");
         report.SourceKeys.Add(before);
         var itemRoute = new RouteItem { SourceKey = before, Remaining = 2 }; report.Items.Add(itemRoute);
-        var target = new RouteTarget(); report.Receipts.Add(new Receipt { Item = itemRoute, Target = target, Reason = "空间不足、形状放不下或原生条件拒收" });
-        Check(Runner.AreaStatus(report, before).Contains("原生条件拒收"), "native rejection is visible in area settings instead of a silent zero");
-        itemRoute.HoldReason = "物品已固定";
-        Check(Runner.AreaStatus(report, before).Contains("物品已固定"), "protection reason takes precedence in area feedback");
+        var target = new RouteTarget(); report.Receipts.Add(new Receipt { Item = itemRoute, Target = target, Reason = "reason_native_rejection" });
+        Check(Runner.AreaStatus(report, before).Contains("reason_native_rejection"), "native rejection is visible in area settings instead of a silent zero");
+        itemRoute.HoldReason = "reason_pinned";
+        Check(Runner.AreaStatus(report, before).Contains("reason_pinned"), "protection reason takes precedence in area feedback");
         return checks;
     }
 }

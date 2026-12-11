@@ -1,0 +1,89 @@
+accept_categories,Catégories acceptées
+access_both,Dépôt et retrait
+access_off,Inactif
+access_put_only,Dépôt uniquement
+access_take_only,Retrait uniquement
+all_areas,‹ Toutes les zones
+area_last_run,Dernier tri : {0}
+area_title,Smart Stash · Zones de stockage
+areas_header,Choisir les zones de stockage
+areas_help,Réglez séparément le dépôt et le retrait. Les zones spéciales ont des réglages initiaux. Les conteneurs ordinaires sont inactifs au départ. Vos réglages priment.
+back_to_area,‹ Réglages de la zone
+busy,Tri en cours…
+category_cards,Cartes d’accès
+category_count,{0} · {1}/{2} sélectionnés
+category_documents,Documents
+category_food,Nourriture et boissons
+category_household,Articles ménagers
+category_materials,Matériaux
+category_medical,Matériel médical
+category_modules,Modules
+category_partial,Partiel · {0}
+category_power,Piles et énergie
+category_storage,Conteneurs
+category_tile,{0}\n{1}/{2} tags
+category_tools,Outils
+category_weapons,Armes et munitions
+current_purpose,Réglages actuels : {0}
+done,Terminé
+exclude_categories,Exclure par catégorie…
+exclude_sell,Objets à exclure de la vente
+exclude_title,Objets à exclure
+excluded_categories,Catégories exclues
+fridge_bonus_toggle,Objets admissibles au bonus
+fridge_chill,Réfrigérateur
+fridge_freeze,Congélateur
+inactive_areas,Zones inactives · Sélectionner une zone pour autoriser les transferts
+key_config,Touche de configuration
+key_sort,Touche de tri
+last_result,Dernier tri
+machine_ingredients,Ingrédients de brassage
+machine_input,Entrée de traitement
+machine_module,Emplacements de modules
+machine_output,Sortie
+machine_power,Emplacements d’alimentation
+menu_config,Configurer Smart Stash
+misc,Divers
+no_exclusions,Aucun objet exclu
+option_config,Configurer Smart Stash
+option_vending,Réapprovisionner selon la valeur
+other_tags,Autres tags
+pick_exclude,＋ Choisir les objets à exclure
+pick_help,"Déplacez la fenêtre. Clic gauche pour choisir, clic droit pour terminer."
+pick_include,＋ Choisir les objets acceptés
+pick_item,Clic gauche : choisir « {0} » · Clic droit : terminer
+pick_protect,＋ Choisir les objets à protéger
+pick_stop,Terminer la sélection
+protect,Protéger des objets
+protect_title,Garder les objets sur soi
+purpose_clear,Effacer les catégories
+purpose_custom,Règle personnalisée
+purpose_empty,Aucune catégorie sélectionnée
+purpose_unset,Aucun usage défini
+put_in,Déposer
+put_in_refill,Déposer (ingrédients)
+put_in_restock,Déposer (réassort)
+remove,Cliquer pour retirer
+remove_named,{0} × Retirer
+restock_paused,Réassort en pause
+restock_saved,Réglages du distributeur enregistrés
+restock_title,Distributeur · Réassort selon la valeur
+restock_yield,Réassort selon la valeur
+result_dest,{0} : {1} déposés
+result_help,Triez des objets pour afficher le résultat ici.
+run_moved,Déplacés : {0}. Restés en place : {1}.
+run_no_sources,Aucune zone disponible n’autorise le retrait. Ouvrez les réglages de Smart Stash.
+run_no_targets,Aucune destination ne permet le dépôt. Les objets restent en place.
+run_predicted,Déplacements estimés : {0}. Resteraient en place : {1}.
+run_waiting,Calcul en cours…
+saved_area,Enregistré · {0} : {1}
+sell_categories,Catégories à vendre
+sort_all,Tout trier
+status_help,Enregistrement automatique. {0} : Configurer la zone · {1} : Tout trier
+tags_hide,Masquer les tags
+tags_show,Afficher les tags
+take_out,Retirer
+take_out_finished,Retirer (produits finis)
+take_out_unavailable,Retirer (indisponible ici)
+title,Smart Stash
+vending_purpose,Distributeur · {0}

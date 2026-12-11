@@ -1,0 +1,89 @@
+accept_categories,Categorie accettate
+access_both,Deposita e preleva
+access_off,Inattivo
+access_put_only,Solo deposito
+access_take_only,Solo prelievo
+all_areas,‹ Tutte le aree
+area_last_run,Ultimo riordino: {0}
+area_title,Smart Stash · Aree di deposito
+areas_header,Scegli le aree di deposito
+areas_help,Imposta Deposita e Preleva separatamente. Le aree speciali hanno valori predefiniti. I contenitori comuni partono disattivati. Le tue impostazioni hanno la precedenza.
+back_to_area,‹ Impostazioni area
+busy,Ordinamento…
+category_cards,Tessere di accesso
+category_count,{0} · {1}/{2} selezionati
+category_documents,Documenti
+category_food,Cibo e bevande
+category_household,Articoli per la casa
+category_materials,Materiali
+category_medical,Materiale medico
+category_modules,Moduli
+category_partial,Parziale · {0}
+category_power,Batterie ed energia
+category_storage,Contenitori
+category_tile,{0}\n{1}/{2} tag
+category_tools,Attrezzi
+category_weapons,Armi e munizioni
+current_purpose,Impostazioni attuali: {0}
+done,Fine
+exclude_categories,Escludi per categoria…
+exclude_sell,Oggetti da non vendere
+exclude_title,Oggetti da escludere
+excluded_categories,Categorie escluse
+fridge_bonus_toggle,Solo oggetti idonei al bonus
+fridge_chill,Frigorifero
+fridge_freeze,Congelatore
+inactive_areas,Aree inattive · Selezionane una per consentire i trasferimenti
+key_config,Tasto di configurazione
+key_sort,Tasto di riordino
+last_result,Ultimo riordino
+machine_ingredients,Ingredienti di fermentazione
+machine_input,Ingresso lavorazione
+machine_module,Slot moduli
+machine_output,Uscita
+machine_power,Slot alimentazione
+menu_config,Configura Smart Stash
+misc,Varie
+no_exclusions,Nessun oggetto escluso
+option_config,Configura Smart Stash
+option_vending,Rifornisci per valore
+other_tags,Altri tag
+pick_exclude,＋ Scegli oggetti da escludere
+pick_help,"Sposta la finestra. Clic sinistro per scegliere, destro per finire."
+pick_include,＋ Scegli oggetti da accettare
+pick_item,Clic sinistro: scegli «{0}» · Destro: termina
+pick_protect,＋ Scegli oggetti da proteggere
+pick_stop,Termina selezione
+protect,Proteggi oggetti
+protect_title,Tieni gli oggetti con te
+purpose_clear,Cancella categorie
+purpose_custom,Regola personalizzata
+purpose_empty,Nessuna categoria selezionata
+purpose_unset,Nessuna destinazione
+put_in,Deposita
+put_in_refill,Deposita (ingredienti)
+put_in_restock,Deposita (rifornisci)
+remove,Clicca per rimuovere
+remove_named,{0} × Rimuovi
+restock_paused,Rifornimento in pausa
+restock_saved,Impostazioni del distributore salvate
+restock_title,Distributore · Rifornimento per valore
+restock_yield,Rifornisci per valore
+result_dest,{0}: {1} depositati
+result_help,Ordina gli oggetti per vedere qui il risultato.
+run_moved,Spostati: {0}. Rimasti sul posto: {1}.
+run_no_sources,Nessuna area disponibile consente il prelievo. Apri le impostazioni di Smart Stash.
+run_no_targets,Nessuna area adatta consente il deposito. Gli oggetti restano al loro posto.
+run_predicted,Spostamenti stimati: {0}. Resterebbero sul posto: {1}.
+run_waiting,Calcolo in corso…
+saved_area,Salvato · {0}: {1}
+sell_categories,Categorie da vendere
+sort_all,Ordina tutto
+status_help,Salvataggio automatico. {0}: Configura area · {1}: Ordina tutto
+tags_hide,Nascondi tag
+tags_show,Mostra tag
+take_out,Preleva
+take_out_finished,Preleva (prodotti finiti)
+take_out_unavailable,Preleva (non disponibile qui)
+title,Smart Stash
+vending_purpose,Distributore · {0}

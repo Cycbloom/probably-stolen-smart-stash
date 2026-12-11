@@ -56,7 +56,7 @@ namespace SmartStash
                 foreach (var receipt in Routing.Run(items.Where(i => i.ColdReady).ToList(), areas.Where(a => a.Vending && a.VendingPowered).ToList(), space, options, false)) yield return receipt;
             foreach (var item in items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None && i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
             {
-                item.HoldReason = "已加工，留在冰箱保冷";
+                item.HoldReason = "reason_keep_cold";
                 yield return new Receipt { Item = item, Reason = item.HoldReason };
             }
             // Replenish only original source remainders. Newly received units are never gathered again.
@@ -67,7 +67,7 @@ namespace SmartStash
                 if (AlreadyHome(item, cold) || (item.SourceCold != ColdZone.None && Fridge.Bonus(item, item.SourceCold) > 0 &&
                     !cold.Any(a => Accepts(item, a) && Fridge.Bonus(item, a.Cold) > Fridge.Bonus(item, item.SourceCold))))
                 {
-                    item.HoldReason = "已在对应冰箱分区";
+                    item.HoldReason = "reason_in_fridge";
                     yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
                 }
                 foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, cold, space), space, options, false)) yield return receipt;
@@ -83,7 +83,7 @@ namespace SmartStash
             {
                 if (AlreadyHome(item, stores))
                 {
-                    item.HoldReason = "已在对应储藏区";
+                    item.HoldReason = "reason_in_storage";
                     yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
                 }
                 foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, stores, space), space, options)) yield return receipt;
@@ -102,17 +102,17 @@ namespace SmartStash
         }
         internal static string Purpose(Rule rule, Func<string, string> typeName)
         {
-            if (!rule.Input) return "未指定用途";
+            if (!rule.Input) return Loc.Get("purpose_unset");
             FilterNode node = Simple(rule.Positive);
-            if (node == null) return "自定义分类（已保留）";
-            if (rule.Positive.Kind == "all" && rule.Positive.Children.Count == 0) return "其它杂物";
-            if (node.Children.Count == 0) return "尚未选择类别";
+            if (node == null) return Loc.Get("purpose_custom");
+            if (rule.Positive.Kind == "all" && rule.Positive.Children.Count == 0) return Loc.Get("misc");
+            if (node.Children.Count == 0) return Loc.Get("purpose_empty");
             var types = node.Children.Where(c => c.Kind == "type").Select(c => typeName(c.Value)).ToList();
             int items = node.Children.Count(c => c.Kind == "item" || c.Kind == "name");
             string text = string.Join("、", types.Take(3).ToArray());
-            if (types.Count > 3) text += "等 " + types.Count + " 类";
-            if (items > 0) text += (text.Length > 0 ? " · " : "") + items + " 种指定物品";
-            if (node.Children.Any(c => c.Kind == "text")) text += (text.Length > 0 ? " · " : "") + "按描述筛选";
+            if (types.Count > 3) text = Loc.Get("purpose_many", text, types.Count);
+            if (items > 0) text += (text.Length > 0 ? " · " : "") + Loc.Get("purpose_items", items);
+            if (node.Children.Any(c => c.Kind == "text")) text += (text.Length > 0 ? " · " : "") + Loc.Get("purpose_description");
             return text;
         }
         internal static void SetPurpose(Rule rule, string type)

@@ -34,6 +34,12 @@ def test_color_parser(_text, color):
 
 mono.mono_add_internal_call.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
 mono.mono_add_internal_call(b'UnityEngine.ColorUtility::DoTryParseHtmlColor', ctypes.cast(test_color_parser, ctypes.c_void_p))
+# No localization assets or Unity logger are initialized in the offline host.
+@ctypes.CFUNCTYPE(None, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+def test_debug_log(_log_type, _log_option, _message, _context):
+    pass
+
+mono.mono_add_internal_call(b'UnityEngine.DebugLogHandler::Internal_Log', ctypes.cast(test_debug_log, ctypes.c_void_p))
 binary = pathlib.Path(sys.argv[1]).resolve()
 mono.mono_domain_assembly_open.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 mono.mono_domain_assembly_open.restype = ctypes.c_void_p

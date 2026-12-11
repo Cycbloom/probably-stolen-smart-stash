@@ -14,7 +14,7 @@ namespace SmartStash
     {
         internal bool Preview, Complete, Approximate;
         internal int Moved;
-        internal string Summary = "正在计算…";
+        internal string Summary = Loc.Get("run_waiting");
         internal List<RouteItem> Items = new List<RouteItem>();
         internal List<Receipt> Receipts = new List<Receipt>();
         internal EmporiumEntry Scene;
@@ -29,36 +29,38 @@ namespace SmartStash
     {
         private static IEnumerator<Receipt> work;
         internal static RouteReport Report;
-        internal static string LastSummary = "尚未执行智能归仓。";
+        private static string lastSummary;
+        internal static string LastSummary { get { return lastSummary ?? Loc.Get("run_never"); } }
         internal static bool Busy { get { return work != null; } }
         internal static void Cancel()
         {
             if (work != null) work.Dispose(); work = null;
-            if (Report != null && !Report.Complete) Report.Summary = "任务已取消；请重新预览。";
+            if (Report != null && !Report.Complete) Report.Summary = Loc.Get("run_cancelled");
         }
         internal static void Clear() { Cancel(); Report = null; }
         internal static void Start() { if (!Busy) { Editor.Close(); Begin(false); } }
         internal static void Preview() { Begin(true); }
         internal static string AreaStatus(RouteReport report, string key)
         {
-            if (!report.ScannedKeys.Contains(key)) return "未从店内物品列表找到此区域";
-            if (!report.SourceKeys.Contains(key)) return "此区域未作为拿出来源";
+            if (!report.ScannedKeys.Contains(key)) return Loc.Get("run_area_missing");
+            if (!report.SourceKeys.Contains(key)) return Loc.Get("run_area_not_source");
             var items = report.Items.Where(i => i.SourceKey == key).ToList();
-            if (items.Count == 0) return "此区域没有可归类的物品";
+            if (items.Count == 0) return Loc.Get("run_area_empty");
             int moved = report.Receipts.Where(r => r.Moved > 0 && r.Item.SourceKey == key).Sum(r => r.Moved);
             int left = items.Sum(i => i.Remaining);
-            if (left == 0) return "已移出 " + moved + " 件";
+            if (left == 0) return Loc.Get("run_area_moved", moved);
             var reasons = items.Where(i => i.Remaining > 0).GroupBy(i => i.HoldReason ?? report.Receipts
                 .Where(r => r.Item == i && r.Target != null && r.Moved == 0).Select(r => r.Reason)
-                .FirstOrDefault(r => !string.IsNullOrEmpty(r) && r != "接收条件不符" && r != "本位置排除") ?? "没有匹配且允许放入的接收区")
+                .FirstOrDefault(r => !string.IsNullOrEmpty(r) && r != "reason_mismatch" && r != "reason_excluded") ?? "reason_no_target")
                 .OrderByDescending(g => g.Sum(i => i.Remaining)).ToList();
-            return "已移出 " + moved + " 件，剩余 " + left + " 件：" + string.Join("；", reasons.Take(3).Select(g => g.Key + "（" + g.Sum(i => i.Remaining) + " 件）").ToArray()) + (reasons.Count > 3 ? "等" : "");
+            string detail = string.Join(" · ", reasons.Take(3).Select(g => $"{Loc.Get(g.Key)} ({g.Sum(i => i.Remaining)})"));
+            return Loc.Get("run_area_remaining", moved, left) + " · " + detail + (reasons.Count > 3 ? " …" : "");
         }
         private static void Begin(bool preview)
         {
             if (Busy || EmporiumEntry.Instance == null || PlayerStore.Instance == null || (!preview && Editor.IsOpen)) return;
             if (!preview && Core.LegacyRunning)
-            { Editor.Notice("请停用原版一键归仓及两个伴随补丁，再使用智能归仓。"); return; }
+            { Editor.Notice(Loc.Get("run_legacy")); return; }
             if (!preview) Storage.Migrate(); Settings.LoadStock();
             Report = new RouteReport { Preview = preview, Scene = EmporiumEntry.Instance, Save = PlayerStore.Instance, InStore = Storage.InStore, Revision = Storage.Revision, Options = Settings.StockSnapshot() };
             work = Gather(Report).GetEnumerator();
@@ -75,11 +77,11 @@ namespace SmartStash
                 {
                     work.Dispose(); work = null; Report.Complete = true;
                     int left = Report.Items.Sum(i => i.Remaining);
-                    Report.Summary = Report.SourceCount == 0 ? "没有允许拿出的可用位置。按反引号打开设置，分别选择允许放入、允许拿出。" :
-                        Report.TargetCount == 0 ? "没有允许放入且已指定用途的可用位置，物品保持原位。" :
-                        (Report.Preview ? "预计归类 " : "已归类 ") + Report.Moved + " 件；其余 " + left + " 件保持原位。" +
-                        (Report.Approximate ? " 部分特殊位置无法精确模拟，已在路径标注。" : "");
-                    LastSummary = Report.Summary; if (!Report.Preview) Core.Log(LastSummary);
+                    Report.Summary = Report.SourceCount == 0 ? Loc.Get("run_no_sources") :
+                        Report.TargetCount == 0 ? Loc.Get("run_no_targets") :
+                        Loc.Get(Report.Preview ? "run_predicted" : "run_moved", Report.Moved, left);
+                    if (Report.Approximate) Report.Summary += " " + Loc.Get("run_approximate");
+                    lastSummary = Report.Summary; if (!Report.Preview) Core.Log(lastSummary);
                     Editor.ReportChanged(); return;
                 }
                 Receipt receipt = work.Current;
@@ -119,8 +121,8 @@ namespace SmartStash
                     var types = new List<string>(item.GetGameItemType());
                     if (item.state != null && item.state.dict != null) types.AddRange(item.state.dict.Keys.Where(k => !types.Contains(k)));
                     string name = item.GetDisplayName(false) ?? item.identifier;
-                    string hold = !Storage.Accessible(source, false) ? "来源上锁或无法访问" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "非己方物品，不搬运" :
-                        ItemPinHelper.IsPinned(item) ? "物品已固定" : protectedIds.Contains(item.identifier) ? "全局保护清单" : parents.Contains(item) ? "保留容器本体" : null;
+                    string hold = !Storage.Accessible(source, false) ? "reason_source_locked" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "reason_not_owned" :
+                        ItemPinHelper.IsPinned(item) ? "reason_pinned" : protectedIds.Contains(item.identifier) ? "reason_protected" : parents.Contains(item) ? "reason_container" : null;
                     int price = VendingMachineHelper.GetVendingPrice(item);
                     ColdZone sourceCold = Fridge.Smart(source) ? Fridge.Zone(source) : ColdZone.None;
                     report.Items.Add(new RouteItem { Token = Storage.Key(source) + ":" + item.uniqueId, SourceKey = Storage.Key(source),
@@ -143,17 +145,17 @@ namespace SmartStash
         {
             var source = (NativeSource)item.Native; var grid = (GameInventory)target.Native;
             if (!Storage.Access(source.Grid).Remove || !Storage.Access(grid).Insert)
-                return new Placement { Reason = "此位置未允许拿出或放入" };
+                return new Placement { Reason = "reason_permission" };
             if (source.Item.parentInventory != source.Grid || !GeneralHelper.IsItemEffectivelyOwned(source.Item) || ItemPinHelper.IsPinned(source.Item) ||
-                !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "来源物品状态已变化" };
-            if (!Storage.Accessible(grid, true)) return new Placement { Reason = "位置上锁或无法访问" };
+                !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "reason_source_changed" };
+            if (!Storage.Accessible(grid, true)) return new Placement { Reason = "reason_target_locked" };
             if (target.Vending && item.ColdReady && (!Vending.Powered(grid) || !Fridge.Ready(source.Item, item.SourceCold)))
-                return new Placement { Reason = "售货机缺电或冷藏加成已失效，保留成品" };
-            if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "不能把容器放进自身" };
+                return new Placement { Reason = "reason_cold_changed" };
+            if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "reason_self" };
             requested = Math.Min(requested, source.Item.unitCount);
-            if (requested <= 0) return new Placement { Reason = "来源数量已变化" };
+            if (requested <= 0) return new Placement { Reason = "reason_quantity" };
             int left = GraphUtils.TryAcceptAll(grid, source.Item, requested);
-            return new Placement { Amount = Math.Max(0, requested - left), Reason = "空间不足、形状放不下或原生条件拒收" };
+            return new Placement { Amount = Math.Max(0, requested - left), Reason = "reason_native_rejection" };
         }
         public int Existing(RouteTarget target, string id)
         { var grid = (GameInventory)target.Native; return grid.childItems.Where(i => i != null && i.parentInventory == grid && i.identifier == id).Sum(i => i.unitCount); }

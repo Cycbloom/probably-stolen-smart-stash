@@ -1,0 +1,89 @@
+accept_categories,받을 분류
+access_both,넣기 및 꺼내기
+access_off,비활성
+access_put_only,넣기만 허용
+access_take_only,꺼내기만 허용
+all_areas,‹ 모든 구역
+area_last_run,최근 정리: {0}
+area_title,Smart Stash · 보관 구역
+areas_header,보관 구역 선택
+areas_help,넣기와 꺼내기를 각각 설정합니다. 특수 구역에는 기본값이 있습니다. 일반 용기는 기본적으로 비활성화됩니다. 직접 설정한 값이 우선합니다.
+back_to_area,‹ 구역 설정
+busy,정리 중…
+category_cards,출입 카드
+category_count,{0} · {1}/{2} 선택됨
+category_documents,문서
+category_food,음식 및 음료
+category_household,생활용품
+category_materials,재료
+category_medical,의료용품
+category_modules,모듈
+category_partial,일부 선택 · {0}
+category_power,배터리 및 전원
+category_storage,보관 용기
+category_tile,{0}\n태그 {1}/{2}
+category_tools,도구
+category_weapons,무기 및 탄약
+current_purpose,현재 설정: {0}
+done,완료
+exclude_categories,분류로 제외…
+exclude_sell,판매 제외 아이템
+exclude_title,제외할 아이템
+excluded_categories,제외 분류
+fridge_bonus_toggle,보너스 대상만
+fridge_chill,냉장실
+fridge_freeze,냉동실
+inactive_areas,비활성 구역 · 선택하여 이동 허용
+key_config,설정 키
+key_sort,정리 키
+last_result,최근 정리 결과
+machine_ingredients,양조 재료
+machine_input,가공 재료 투입구
+machine_module,모듈 슬롯
+machine_output,생산품 출력구
+machine_power,전원 슬롯
+menu_config,Smart Stash 설정
+misc,기타
+no_exclusions,제외 아이템 없음
+option_config,Smart Stash 설정
+option_vending,자판기 수익 우선 보충
+other_tags,기타 태그
+pick_exclude,＋ 제외할 아이템 선택
+pick_help,창을 옆으로 옮긴 뒤 왼쪽 클릭으로 선택하고 오른쪽 클릭으로 끝냅니다.
+pick_include,＋ 받을 아이템 선택
+pick_item,왼쪽 클릭: ‘{0}’ 선택 · 오른쪽 클릭: 종료
+pick_protect,＋ 보호할 아이템 선택
+pick_stop,선택 종료
+protect,아이템 보호
+protect_title,아이템을 소지 상태로 유지
+purpose_clear,분류 지우기
+purpose_custom,사용자 지정 규칙
+purpose_empty,선택한 분류 없음
+purpose_unset,용도 미설정
+put_in,넣기
+put_in_refill,넣기 (재료 보충)
+put_in_restock,넣기 (재고 보충)
+remove,클릭하여 제거
+remove_named,{0} × 제거
+restock_paused,보충 일시 중지
+restock_saved,자판기 설정이 저장되었습니다
+restock_title,자판기 · 수익 우선 보충
+restock_yield,수익 우선 보충
+result_dest,{0}: {1}개 보관
+result_help,아이템을 정리하면 여기에 결과가 표시됩니다.
+run_moved,이동: {0}개. 제자리: {1}개.
+run_no_sources,꺼내기를 허용한 구역이 없습니다. Smart Stash 설정을 여세요.
+run_no_targets,넣을 수 있는 구역이 없습니다. 아이템은 제자리에 남았습니다.
+run_predicted,예상 이동: {0}개. 제자리에 남을 수량: {1}개.
+run_waiting,계산 중…
+saved_area,저장됨 · {0}: {1}
+sell_categories,판매할 분류
+sort_all,모두 정리
+status_help,자동 저장됩니다. {0}: 구역 설정 · {1}: 모두 정리
+tags_hide,태그 숨기기
+tags_show,태그 표시
+take_out,꺼내기
+take_out_finished,꺼내기 (완제품)
+take_out_unavailable,꺼내기 (이 구역에서는 불가)
+title,Smart Stash
+vending_purpose,자판기 · {0}

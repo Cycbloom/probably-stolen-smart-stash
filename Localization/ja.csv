@@ -1,0 +1,89 @@
+accept_categories,受け入れるカテゴリ
+access_both,入れる・取り出す
+access_off,無効
+access_put_only,入れるのみ
+access_take_only,取り出すのみ
+all_areas,‹ 全エリア
+area_last_run,前回の整理：{0}
+area_title,Smart Stash · 収納エリア
+areas_header,収納エリアを選択
+areas_help,入れる権限と取り出す権限は別々に設定できます。専用エリアには初期設定があります。通常の容器は初期状態では無効です。手動設定が優先されます。
+back_to_area,‹ エリア設定
+busy,整理中…
+category_cards,アクセスカード
+category_count,{0} · {1}/{2} 選択済み
+category_documents,文書
+category_food,飲食料品
+category_household,日用品
+category_materials,素材
+category_medical,医療用品
+category_modules,モジュール
+category_partial,一部選択 · {0}
+category_power,電池・電源
+category_storage,収納容器
+category_tile,{0}\n{1}/{2} タグ
+category_tools,工具
+category_weapons,武器・弾薬
+current_purpose,現在の設定：{0}
+done,完了
+exclude_categories,カテゴリで除外…
+exclude_sell,販売から除外
+exclude_title,除外アイテム
+excluded_categories,除外カテゴリ
+fridge_bonus_toggle,ボーナス対象のみ
+fridge_chill,冷蔵室
+fridge_freeze,冷凍室
+inactive_areas,無効なエリア · 選択して移動を許可
+key_config,設定キー
+key_sort,整理キー
+last_result,前回の整理結果
+machine_ingredients,醸造材料
+machine_input,加工材料
+machine_module,モジュールスロット
+machine_output,完成品取り出し口
+machine_power,電源スロット
+menu_config,Smart Stash を設定
+misc,その他
+no_exclusions,除外アイテムなし
+option_config,Smart Stash を設定
+option_vending,自販機を収益優先で補充
+other_tags,その他のタグ
+pick_exclude,＋ 除外する品を選択
+pick_help,ウィンドウを移動し、左クリックで選択、右クリックで終了します。
+pick_include,＋ 受け入れる品を選択
+pick_item,左クリック：「{0}」を選択 · 右クリック：終了
+pick_protect,＋ 保護する品を選択
+pick_stop,選択を終了
+protect,アイテムを保護
+protect_title,持ち物を手元に残す
+purpose_clear,カテゴリを解除
+purpose_custom,カスタムルール
+purpose_empty,カテゴリ未選択
+purpose_unset,用途未設定
+put_in,入れる
+put_in_refill,入れる（材料補充）
+put_in_restock,入れる（補充）
+remove,クリックで削除
+remove_named,{0} × 削除
+restock_paused,補充停止中
+restock_saved,自販機の設定を保存しました
+restock_title,自販機 · 収益優先補充
+restock_yield,収益優先で補充
+result_dest,{0}：{1} 個収納
+result_help,整理を実行すると、ここに結果が表示されます。
+run_moved,移動：{0} 個。元の場所に残った数：{1} 個。
+run_no_sources,取り出し可能なエリアがありません。Smart Stash の設定を開いてください。
+run_no_targets,受け入れ可能なエリアがありません。アイテムは元の場所にあります。
+run_predicted,移動見込み：{0} 個。元の場所に残る見込み：{1} 個。
+run_waiting,計算中…
+saved_area,保存済み · {0}：{1}
+sell_categories,販売するカテゴリ
+sort_all,一括整理
+status_help,設定は自動保存されます。{0}：エリア設定 · {1}：一括整理
+tags_hide,タグを隠す
+tags_show,タグを表示
+take_out,取り出す
+take_out_finished,取り出す（完成品）
+take_out_unavailable,取り出す（この場所では不可）
+title,Smart Stash
+vending_purpose,自販機 · {0}

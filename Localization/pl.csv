@@ -1,0 +1,89 @@
+accept_categories,Akceptowane kategorie
+access_both,Odkładanie i pobieranie
+access_off,Nieaktywne
+access_put_only,Tylko odkładanie
+access_take_only,Tylko pobieranie
+all_areas,‹ Wszystkie strefy
+area_last_run,Ostatnie sortowanie: {0}
+area_title,Smart Stash · Strefy składowania
+areas_header,Wybierz strefy składowania
+areas_help,Ustaw odkładanie i pobieranie osobno. Strefy specjalne mają ustawienia domyślne. Zwykłe pojemniki są początkowo nieaktywne. Własne ustawienia mają pierwszeństwo.
+back_to_area,‹ Ustawienia strefy
+busy,Sortowanie…
+category_cards,Karty dostępu
+category_count,{0} · Wybrano {1}/{2}
+category_documents,Dokumenty
+category_food,Żywność i napoje
+category_household,Artykuły domowe
+category_materials,Materiały
+category_medical,Artykuły medyczne
+category_modules,Moduły
+category_partial,Częściowo · {0}
+category_power,Baterie i zasilanie
+category_storage,Pojemniki
+category_tile,{0}\nTagi: {1}/{2}
+category_tools,Narzędzia
+category_weapons,Broń i amunicja
+current_purpose,Bieżące ustawienia: {0}
+done,Gotowe
+exclude_categories,Wyklucz wg kategorii…
+exclude_sell,Wykluczone ze sprzedaży
+exclude_title,Przedmioty do wykluczenia
+excluded_categories,Wykluczone kategorie
+fridge_bonus_toggle,Tylko przedmioty z premią
+fridge_chill,Chłodziarka
+fridge_freeze,Zamrażarka
+inactive_areas,"Nieaktywne strefy · Wybierz strefę, aby zezwolić na przenoszenie"
+key_config,Klawisz konfiguracji
+key_sort,Klawisz sortowania
+last_result,Ostatnie sortowanie
+machine_ingredients,Składniki warzenia
+machine_input,Wejście przetwarzania
+machine_module,Gniazda modułów
+machine_output,Wyjście
+machine_power,Gniazda zasilania
+menu_config,Konfiguruj Smart Stash
+misc,Różne
+no_exclusions,Brak wykluczonych przedmiotów
+option_config,Konfiguruj Smart Stash
+option_vending,Uzupełniaj automat wg wartości
+other_tags,Inne tagi
+pick_exclude,＋ Wybierz do wykluczenia
+pick_help,"Przesuń okno. Lewy przycisk wybiera, prawy kończy wybór."
+pick_include,＋ Wybierz do przyjęcia
+pick_item,Lewy klik: wybierz „{0}” · Prawy: zakończ
+pick_protect,＋ Wybierz do ochrony
+pick_stop,Zakończ wybieranie
+protect,Chroń przedmioty
+protect_title,Zatrzymaj przedmioty przy sobie
+purpose_clear,Wyczyść kategorie
+purpose_custom,Reguła własna
+purpose_empty,Nie wybrano kategorii
+purpose_unset,Brak przeznaczenia
+put_in,Odkładaj
+put_in_refill,Odkładaj (surowce)
+put_in_restock,Odkładaj (uzupełniaj)
+remove,"Kliknij, aby usunąć"
+remove_named,{0} × Usuń
+restock_paused,Uzupełnianie wstrzymane
+restock_saved,Zapisano ustawienia automatu
+restock_title,Automat · Uzupełnianie wg wartości
+restock_yield,Uzupełniaj wg wartości
+result_dest,{0}: Odłożono {1}
+result_help,"Posortuj przedmioty, aby zobaczyć wynik."
+run_moved,Przeniesiono: {0}. Pozostało na miejscu: {1}.
+run_no_sources,Żadna dostępna strefa nie zezwala na pobieranie. Otwórz ustawienia Smart Stash.
+run_no_targets,Żadna odpowiednia strefa nie zezwala na odkładanie. Przedmioty pozostały na miejscu.
+run_predicted,Szacunkowo do przeniesienia: {0}. Pozostanie na miejscu: {1}.
+run_waiting,Obliczanie…
+saved_area,Zapisano · {0}: {1}
+sell_categories,Kategorie na sprzedaż
+sort_all,Sortuj wszystko
+status_help,Zapis automatyczny. {0}: Ustaw strefę · {1}: Sortuj wszystko
+tags_hide,Ukryj tagi
+tags_show,Pokaż tagi
+take_out,Pobieraj
+take_out_finished,Pobieraj (gotowe produkty)
+take_out_unavailable,Pobieraj (tu niedostępne)
+title,Smart Stash
+vending_purpose,Automat · {0}

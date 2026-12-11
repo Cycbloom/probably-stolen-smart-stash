@@ -46,7 +46,7 @@ namespace SmartStash
             var root = target.childElement as GridPixelElement;
             if (root == null || root.gridWidth != 1) return;
             Remove(); Grid = grid; window = target; menu = root;
-            button = new RichTextElement(false, -1, -1, true).SetText("智能归仓配置", 10000, color);
+            button = new RichTextElement(false, -1, -1, true).SetText(Loc.Get("menu_config"), 10000, color);
             MenuRows.CopyPadding(template, button);
             button.SetFixedSize(Math.Max(root.widthPixels, template.widthPixels), template.heightPixels);
             button.handler.gameObject.name = "SmartStash.MenuButton";

@@ -1,6 +1,16 @@
-# 智能归仓 Smart Stash 0.8.4
+# 智能归仓 Smart Stash 0.9.0
 
 **分别允许放入、允许拿出，再指定收纳类别，具体搬运自动决定。** 专用区域提供初始预设，普通箱柜保持手动选择，不用设置路线或优先级。
+
+源码以 [MIT 许可](LICENSE) 开放。[版本下载](https://github.com/Cycbloom/probably-stolen-smart-stash/releases) · [问题与翻译反馈](https://github.com/Cycbloom/probably-stolen-smart-stash/issues)
+
+## 安装与语言
+
+将发布包解压到游戏的 Mods 目录，在模组菜单启用「智能归仓 / Smart Stash」后重启。当前自动验证所用的游戏版本为 Steam open_beta 1.0.1.4。工坊订阅用户应把手动安装的同名目录移出 Mods，以便加载订阅版。无前置依赖。
+
+界面完整支持简体中文和英文。德语、西班牙语、法语、意大利语、日语、韩语、波兰语、巴西葡萄牙语、俄语提供常用界面和操作标签，缺少的文本回退到英文。
+
+新点选条件使用物品 ID，可以跨语言匹配。旧版按完整名称保存的规则继续按原方式读取。如在切换语言后有旧规则失效，可删除对应旧条目并重新点选。
 
 ## 用法
 
@@ -30,7 +40,7 @@
 
 允许放入时左边选类别、右边看排除物品。选中的类别有勾选和颜色；排除物品显示为图标/名称块，点击可移除。关闭放入保留原有类别和排除配置。
 
-点选具体物品后按完整显示名称精确匹配。例如选「电池」只匹配「电池」，不会匹配「大电池」或「电池组」；排除物品同样按完整名称判断。旧的名称关键词条件也改为完整名称相等，已有精确 ID 条件仍保持精确 ID 匹配。
+点选指定及排除物品均按物品 ID 精确匹配。旧的名称条件继续按完整显示名称匹配，已有的描述筛选和物品 ID 条件继续生效。
 
 点「展开具体标签」可查看每个主类别包含的标签，逐项调整。主类别显示已选数/总数：全部选中为绿色勾选，部分选中为黄色「部分」。点击部分选中的主类别补全整组，再点全部选中的主类别取消整组；其它主类别和排除项保留。旧配置按原来的具体标签显示，不自动扩大接收范围。
 
@@ -90,3 +100,22 @@
 `-UiSmoke` 是开发用的主菜单界面测试构建：反引号打开一份假数据界面，不进入存档、不保存配置、不移动物品。正式构建不包含该入口。
 
 来源历史见 `docs/PROVENANCE.md`。本项目是独立实现，不分发原作者 DLL、框架或素材。
+
+## English quick start
+
+Extract the SmartStash folder to the game's Mods folder, enable Smart Stash in the Mods menu and restart. Point at storage and press backtick to configure it, or press backtick without a target to see all areas. Set Put In and Take Out separately, select categories and press Tab to sort. Both keys are rebindable.
+
+Existing settings carry forward. New picked item rules work across languages. If a legacy name rule stops matching after a language change, remove the rule and pick the item again. Smart Stash pauses transfers while One-Key Stash is enabled.
+
+Offline checks used Steam open_beta 1.0.1.4. Full text is available in English and Simplified Chinese. Nine other game languages translate common controls, using English for additional help.
+
+## 从源码构建 / Build from source
+
+在 Windows 上将此仓库放到游戏目录的 _moddev/SmartStash。需要 PowerShell 7、VS 2022 Build Tools（含 Roslyn C# 编译器）、.NET Framework 4.7.2 Targeting Pack，运行离线检查还需要 Python 3。在仓库根目录运行：
+
+```powershell
+./build.ps1 -Check
+./workshop/Prepare-Workshop.ps1
+```
+
+The first command builds against your local game assemblies and runs offline checks. The second stages the Workshop package and manual-install ZIP under dist/workshop. See [testing notes](docs/TESTING.md) and [project provenance](docs/PROVENANCE.md). The repository and distribution use the game's own assemblies at runtime. The MIT license covers the mod's source code.

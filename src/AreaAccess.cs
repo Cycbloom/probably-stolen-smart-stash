@@ -18,6 +18,6 @@ namespace SmartStash
             if (saved != null) return Parse(saved);
             return new AreaAccess { Insert = preset != null && preset.Insert, Remove = preset != null && preset.Remove };
         }
-        internal string Label { get { return Insert ? (Remove ? "允许放入、拿出" : "只允许放入") : Remove ? "只允许拿出" : "未参与归仓"; } }
+        internal string Label { get { return Insert ? (Remove ? Loc.Get("access_both") : Loc.Get("access_put_only")) : Remove ? Loc.Get("access_take_only") : Loc.Get("access_off"); } }
     }
 }

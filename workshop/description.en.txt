@@ -1,0 +1,21 @@
+Choose categories for your storage areas and sort with one key. Set Put In and Take Out independently for each container, backpack and machine compartment.
+
+[b]Open-source license[/b] · This mod's source code is released under the MIT License.
+
+[h2]How to use[/h2]
+[list]
+[*]Point at an area and press backtick to configure it. Press backtick without a target to see all areas.
+[*]Enable the transfers you want, choose accepted categories and pick individual item types for exceptions.
+[*]Press Tab or select Sort All. Items move only when the destination accepts them and they fit. Both shortcuts are rebindable in the game's key settings.
+[/list]
+
+[h2]Special storage[/h2]
+Enabled process inputs get first priority. Smart fridges supply finished stock as needed before taking more ingredients. Vending restocks by value up to its stock limits. Pinned and protected items stay where they are.
+
+[h2]Installation and compatibility[/h2]
+Subscribe, enable Smart Stash in the Mods menu and restart. No dependencies. If you installed an earlier local copy, move Mods/SmartStash out of Mods so the Workshop copy can load. Smart Stash pauses transfers if One-Key Stash is also enabled.
+
+The full interface is available in English and Simplified Chinese. Nine other languages cover common screens and controls, with English fallback for longer help and some diagnostics. Existing local settings carry forward. New picked rules use item IDs and work across languages. If a legacy name rule stops matching after you switch languages, remove it and pick the item again.
+
+[h2]Source and feedback[/h2]
+[url=https://github.com/Cycbloom/probably-stolen-smart-stash]Source code and releases on GitHub[/url] · [url=https://github.com/Cycbloom/probably-stolen-smart-stash/issues]Report an issue or suggest a translation fix[/url]

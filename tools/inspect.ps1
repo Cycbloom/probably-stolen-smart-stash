@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $managed = Join-Path $root 'Probably Stolen_Data/Managed'
 [void][Reflection.Assembly]::LoadFrom((Join-Path $managed 'Unity.Burst.Cecil.dll'))
-$path = if ($Assembly -eq 'OneKeyStash') { 'D:\Steam\steamapps\workshop\content\4348910\3829320566\OneKeyStash.dll' } else { Join-Path $managed ($Assembly + '.dll') }
+$path = if ($Assembly -eq 'OneKeyStash') { (Join-Path $root '../../workshop/content/4348910/3829320566/OneKeyStash.dll') } else { Join-Path $managed ($Assembly + '.dll') }
 $a = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($path)
 foreach ($name in $Types) {
     $t = $a.MainModule.GetType($name)
