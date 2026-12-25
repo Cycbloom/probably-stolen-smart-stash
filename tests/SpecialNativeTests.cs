@@ -175,6 +175,46 @@ internal static class SpecialNativeTests
             Check(!Storage.OpenedSupplyCrate(grid), "other lock containers are not mistaken for card-unlocked supply crates");
             card.SetString(LockHelper.LOCK_ID_MED);
             Check(Storage.OpenedSupplyCrate(grid), "medical identification card crate is recognized after opening too");
+
+            var stolenCrate = Item("pristine_metal_case");
+            stolenCrate.modifiedState.dict.Add(LockHelper.LOCKED_CONTAINER_TAG, new TagState(LockHelper.LOCKED_CONTAINER_TAG, "Locked container") { valueEnabled = true });
+            var stolenLocked = new TagState(LockHelper.LOCK_STATUS, "Locked") { valueBool = true };
+            stolenCrate.modifiedState.dict.Add(LockHelper.LOCK_STATUS, stolenLocked);
+            stolenCrate.modifiedState.dict.Add(LockHelper.LOCK_ID, new TagState(LockHelper.LOCK_ID, "Card").SetString("LOCK_ID_STOLEN"));
+            var stolenGrid = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
+            stolenGrid.identifier = "test-stolen-case";
+            Field(stolenGrid, typeof(GameInventory), "<parent>k__BackingField", stolenCrate);
+            Field(stolenGrid, typeof(TagSystem), "<dict>k__BackingField", new Dictionary<string, TagState>());
+            var stolenWin = (PixelWindow)FormatterServices.GetUninitializedObject(typeof(PixelWindow));
+            stolenWin.isLocked = true;
+            Field(stolenWin, typeof(PixelWindow), "<childElement>k__BackingField", stolenGrid);
+            Set(stolenCrate, "<contentWindow>k__BackingField", stolenWin);
+
+            int modDataBeforeStolen = testStore.modData.Count;
+            Check(!Storage.OpenedSupplyCrate(stolenGrid) && !Storage.Access(stolenGrid).Remove, "sealed scavenging metal case does not default to removal");
+            stolenLocked.valueBool = false; stolenWin.isLocked = false;
+            var stolenInitial = Storage.Access(stolenGrid);
+            Check(Storage.OpenedSupplyCrate(stolenGrid) && stolenInitial.Remove && !stolenInitial.Insert && testStore.modData.Count == modDataBeforeStolen,
+                "unlocked scavenging metal case (LOCK_ID_STOLEN) defaults to take-only without writing a choice");
+            Storage.SaveAccess(stolenGrid, new AreaAccess());
+            Check(!Storage.Access(stolenGrid).Remove && !Storage.Access(stolenGrid).Insert, "manual choice overrides LOCK_ID_STOLEN crate preset");
+
+            var woodenCrate = Item("battered_wooden_crate", "SUPPLY_CRATE");
+            var woodenGrid = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
+            woodenGrid.identifier = "test-wooden-crate";
+            Field(woodenGrid, typeof(GameInventory), "<parent>k__BackingField", woodenCrate);
+            Field(woodenGrid, typeof(TagSystem), "<dict>k__BackingField", new Dictionary<string, TagState>());
+            var woodenWin = (PixelWindow)FormatterServices.GetUninitializedObject(typeof(PixelWindow));
+            woodenWin.isLocked = true;
+            Field(woodenWin, typeof(PixelWindow), "<childElement>k__BackingField", woodenGrid);
+            Set(woodenCrate, "<contentWindow>k__BackingField", woodenWin);
+            int modDataBeforeWooden = testStore.modData.Count;
+            Check(!Storage.OpenedSupplyCrate(woodenGrid) && !Storage.Access(woodenGrid).Remove, "locked-window SUPPLY_CRATE without LOCKED_CONTAINER_TAG stays inaccessible");
+            woodenWin.isLocked = false;
+            var woodenInitial = Storage.Access(woodenGrid);
+            Check(Storage.OpenedSupplyCrate(woodenGrid) && woodenInitial.Remove && !woodenInitial.Insert && testStore.modData.Count == modDataBeforeWooden,
+                "unlocked scavenging wooden crate (SUPPLY_CRATE without lock tag) defaults to take-only without writing a choice");
+            Check(Storage.IsContainerBody(woodenCrate), "unlocked scavenging wooden crate body remains protected");
             var ordinary = Item("ordinary-box", "STORAGE"); Field(grid, typeof(GameInventory), "<parent>k__BackingField", ordinary);
             Check(!Storage.OpenedSupplyCrate(grid), "ordinary storage does not inherit supply crate defaults");
         }

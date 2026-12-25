@@ -132,16 +132,21 @@ namespace SmartStash
             var preset = saved == null ? AreaAccess.Initial(Fridge.Smart(grid), Vending.Machine(grid) != null, MachineAreas.Output(grid), OpenedSupplyCrate(grid)) : null;
             return AreaAccess.Resolve(saved, preset);
         }
+        private const string StolenLockId = "LOCK_ID_STOLEN";
+
         internal static bool OpenedSupplyCrate(GameInventory grid)
         {
             var item = grid == null ? null : grid.GetParentItem();
-            if (item == null || !item.IsTag(LockHelper.LOCKED_CONTAINER_TAG) || item.contentWindow == null ||
-                item.contentWindow.childElement != grid || item.GetTagReadonly(LockHelper.LOCK_STATUS).GetBool()) return false;
+            if (item == null || item.contentWindow == null || item.contentWindow.childElement != grid) return false;
+            if (!item.IsTag(LockHelper.LOCKED_CONTAINER_TAG))
+                return item.IsGameItemType("SUPPLY_CRATE") && Accessible(grid, false);
+            if (item.GetTagReadonly(LockHelper.LOCK_STATUS).GetBool()) return false;
             // UnlockContainer removes SUPPLY_CRATE; the original card lock remains on the empty case.
             switch (LockHelper.GetLock(item))
             {
                 case LockHelper.LOCK_ID_SEC: case LockHelper.LOCK_ID_COMMAND: case LockHelper.LOCK_ID_MED:
                 case LockHelper.LOCK_ID_SUP: case LockHelper.LOCK_ID_SER: case LockHelper.LOCK_ID_SCI: case LockHelper.LOCK_ID_ENG:
+                case StolenLockId:
                     return Accessible(grid, false);
                 default: return false;
             }
@@ -161,7 +166,7 @@ namespace SmartStash
             return AreaPolicy.SafeSource(true, MachineAreas.Input(grid) || (item != null && item.IsGameItemType("MACHINE")), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None);
         }
         internal static bool IsContainerBody(GameItem item)
-        { return item != null && (item.IsGameItemType("STORAGE") || item.IsGameItemType("MACHINE") || item.IsTag("LOCKED_CONTAINER_TAG")); }
+        { return item != null && (item.IsGameItemType("STORAGE") || item.IsGameItemType("MACHINE") || item.IsTag("LOCKED_CONTAINER_TAG") || item.IsGameItemType("SUPPLY_CRATE")); }
         internal static void SaveSetting(string key, string value)
         { if (ModHelper.GetModData(Core.Id, key, "") != value) { ModHelper.SetModData(Core.Id, key, value); Revision++; } }
         internal static void RememberItem(GameItem item)
