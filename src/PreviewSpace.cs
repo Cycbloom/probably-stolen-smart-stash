@@ -182,7 +182,7 @@ namespace SmartStash
                 report.Approximate = true;
                 return new Placement { Reason = "reason_special_estimate" };
             }
-            if (grid.childItems.Any(i => i != null && sourceRemovals.ContainsKey(i)))
+            if (grid.childItems.Count != 0 && grid.childItems.Any(i => i != null && sourceRemovals.ContainsKey(i)))
             {
                 report.Approximate = true;
                 return new Placement { Reason = "reason_refill_estimate" };
@@ -190,15 +190,18 @@ namespace SmartStash
             List<Reservation> pending;
             if (!reservations.TryGetValue(grid, out pending)) reservations[grid] = pending = new List<Reservation>();
             // Same existing-stack order as the native search, on a sorted copy (never Sort on childItems).
-            foreach (GameItem stack in grid.childItems.Where(i => i != null && i.parentInventory == grid)
-                .OrderBy(i => i.modifiedShape.minX).ThenBy(i => i.modifiedShape.minY))
+            if (grid.childItems.Count != 0)
             {
-                if (!source.Item.MayStack(stack)) continue;
-                int added; stackAdds.TryGetValue(stack, out added);
-                var slot = grid.GetIncompleteItemInventorySlot(stack);
-                int amount = Math.Min(requested, Math.Min(NativeLimits.AddOnce(stack, grid, slot), Math.Max(0, NativeLimits.Capacity(stack, grid, slot) - stack.unitCount - added)));
-                if (amount <= 0) continue;
-                stackAdds[stack] = added + amount; return Accepted(item, target, amount);
+                foreach (GameItem stack in grid.childItems.Where(i => i != null && i.parentInventory == grid)
+                    .OrderBy(i => i.modifiedShape.minX).ThenBy(i => i.modifiedShape.minY))
+                {
+                    if (!source.Item.MayStack(stack)) continue;
+                    int added; stackAdds.TryGetValue(stack, out added);
+                    var slot = grid.GetIncompleteItemInventorySlot(stack);
+                    int amount = Math.Min(requested, Math.Min(NativeLimits.AddOnce(stack, grid, slot), Math.Max(0, NativeLimits.Capacity(stack, grid, slot) - stack.unitCount - added)));
+                    if (amount <= 0) continue;
+                    stackAdds[stack] = added + amount; return Accepted(item, target, amount);
+                }
             }
             foreach (Reservation r in pending)
                 if (source.Item.MayStack(r.Template))
@@ -215,7 +218,10 @@ namespace SmartStash
                         for (int x = 0; x < native.inventoryShape.width; x++)
                         {
                             GridShape shape = builder.SetTransform(x, y, flip != 0, 4 - rotation).Build();
-                            if (pending.Any(r => shape.Intersects(r.Shape, null))) continue;
+                            bool occupied = false;
+                            foreach (var reservation in pending)
+                                if (shape.Intersects(reservation.Shape, null)) { occupied = true; break; }
+                            if (occupied) continue;
                             SlotMarker slot = grid.TryInventorySlot(source.Item, requested, shape, source.Item.modifiedState);
                             if (slot == null || slot.numTransfer <= 0) continue;
                             int amount = Math.Min(requested, slot.numTransfer);

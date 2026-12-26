@@ -72,8 +72,9 @@ namespace SmartStash
         }
 
         internal static Rule Read(GameInventory grid, bool preview = false)
+        { return Read(grid, Key(grid), preview); }
+        internal static Rule Read(GameInventory grid, string key, bool preview)
         {
-            string key = Key(grid);
             string current = key == null ? null : ModHelper.GetModData(Core.Id, key, null);
             Rule r = Rule.Parse(current);
             if (r != null) { if (r.Input) r.Output = false; return ReadAreaRule(grid, key, r, preview); }
@@ -146,8 +147,10 @@ namespace SmartStash
         internal static void SaveProtected(IEnumerable<string> ids)
         { SaveSetting("protected_ids", Codec.List(ids.Distinct())); }
         internal static AreaAccess Access(GameInventory grid)
+        { return Access(grid, Key(grid)); }
+        internal static AreaAccess Access(GameInventory grid, string key)
         {
-            string key = Key(grid); if (key == null) return new AreaAccess();
+            if (key == null) return new AreaAccess();
             string saved = ModHelper.GetModData(Core.Id, "access:" + key, null);
             var preset = saved == null ? AreaAccess.Initial(Fridge.Smart(grid), Vending.Machine(grid) != null, MachineAreas.Output(grid), OpenedSupplyCrate(grid)) : null;
             if (preset != null && (IsSalesCounter(grid) || PackingMachine.Section(grid) == "storage")) preset.Insert = true;

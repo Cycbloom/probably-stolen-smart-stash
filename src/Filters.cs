@@ -36,8 +36,12 @@ namespace SmartStash
         internal bool Matches(FilterFacts f)
         {
             bool result;
-            if (Kind == "any") result = Children.Any(c => c.Matches(f));
-            else if (Kind == "all") result = Children.All(c => c.Matches(f));
+            if (Group)
+            {
+                result = Kind == "all";
+                foreach (var child in Children)
+                    if (child.Matches(f) != result) { result = !result; break; }
+            }
             else if (string.IsNullOrEmpty(Value)) result = false;
             else if (Kind == "type") result = f.Types.Contains(Value) ||
                 (Value == "REFINED_MATERIAL" && f.Id == "metal_ingot");
@@ -45,6 +49,12 @@ namespace SmartStash
             else if (Kind == "name") result = string.Equals(f.Name, Value, StringComparison.Ordinal);
             else result = (f.Text ?? "").IndexOf(Value, StringComparison.OrdinalIgnoreCase) >= 0;
             return Not ? !result : result;
+        }
+        internal bool Uses(string kind)
+        {
+            if (!Group) return Kind == kind;
+            foreach (var child in Children) if (child.Uses(kind)) return true;
+            return false;
         }
         internal string Serialize()
         {

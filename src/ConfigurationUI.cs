@@ -42,8 +42,12 @@ namespace SmartStash
             Close(); Storage.Migrate(); Settings.LoadStock();
             owner = EmporiumEntry.Instance; save = PlayerStore.Instance; wasStore = Storage.InStore;
             var grids = Storage.Collect(); if (target != null && !grids.Contains(target)) grids.Add(target);
-            entries = grids.Where(g => Storage.Key(g) != null).GroupBy(Storage.Key).Select(g => g.First())
-                .Select(g => new InventoryEntry { Grid = g, Key = Storage.Key(g), Rule = Storage.Read(g), Access = Storage.Access(g) }).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
+            entries = grids.GroupBy(Storage.Key).Where(group => group.Key != null).Select(group =>
+            {
+                var grid = group.First();
+                return new InventoryEntry { Grid = grid, Key = group.Key, Rule = Storage.Read(grid, group.Key, false),
+                    Access = Storage.Access(grid, group.Key) };
+            }).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
             selected = entries.FirstOrDefault(e => e.Grid == target);
             view = selected == null ? "areas" : "area";
             BuildWindow();

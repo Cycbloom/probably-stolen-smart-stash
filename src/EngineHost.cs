@@ -22,6 +22,22 @@ namespace SmartStash
         internal bool InStore;
         internal int Revision;
         internal int SourceCount, TargetCount;
+#if STASH_PROFILE
+        internal long ActiveTicks, PeakTicks, ScanTicks, FrameStart;
+        internal int Frames;
+        internal void RecordFrame()
+        {
+            long elapsed = Stopwatch.GetTimestamp() - FrameStart;
+            ActiveTicks += elapsed;
+            PeakTicks = Math.Max(PeakTicks, elapsed);
+            Frames++;
+            if (!Complete) return;
+            double ms = 1000.0 / Stopwatch.Frequency;
+            Core.Log($"[Perf] preview={Preview} packing={Packing} items={Items.Count} targets={TargetCount} moved={Moved} " +
+                $"frames={Frames} scan={ScanTicks * ms:F2}ms route+move={(ActiveTicks - ScanTicks) * ms:F2}ms " +
+                $"active={ActiveTicks * ms:F2}ms peak={PeakTicks * ms:F2}ms");
+        }
+#endif
         internal HashSet<string> ScannedKeys = new HashSet<string>(), SourceKeys = new HashSet<string>();
         internal StockOptions Options;
     }
@@ -49,9 +65,16 @@ namespace SmartStash
             int moved = report.Receipts.Where(r => r.Moved > 0 && r.Item.SourceKey == key).Sum(r => r.Moved);
             int left = items.Sum(i => i.Remaining);
             if (left == 0) return Loc.Get("run_area_moved", moved);
-            var reasons = items.Where(i => i.Remaining > 0).GroupBy(i => i.HoldReason ?? report.Receipts
-                .Where(r => r.Item == i && r.Target != null && r.Moved == 0).Select(r => r.Reason)
-                .FirstOrDefault(r => !string.IsNullOrEmpty(r) && r != "reason_mismatch" && r != "reason_excluded") ?? "reason_no_target")
+            var first = new Dictionary<RouteItem, string>();
+            foreach (var receipt in report.Receipts)
+            {
+                if (receipt.Target == null || receipt.Moved != 0 || receipt.Item.SourceKey != key ||
+                    string.IsNullOrEmpty(receipt.Reason) || receipt.Reason == "reason_mismatch" ||
+                    receipt.Reason == "reason_excluded" || first.ContainsKey(receipt.Item)) continue;
+                first[receipt.Item] = receipt.Reason;
+            }
+            var reasons = items.Where(i => i.Remaining > 0).GroupBy(i => i.HoldReason ??
+                (first.TryGetValue(i, out var reason) ? reason : "reason_no_target"))
                 .OrderByDescending(g => g.Sum(i => i.Remaining)).ToList();
             string detail = string.Join(" · ", reasons.Take(3).Select(g => $"{Loc.Get(g.Key)} ({g.Sum(i => i.Remaining)})"));
             return Loc.Get("run_area_remaining", moved, left) + " · " + detail + (reasons.Count > 3 ? " …" : "");
@@ -70,7 +93,11 @@ namespace SmartStash
             if (!Busy) return;
             if (Report.Scene != EmporiumEntry.Instance || Report.Save != PlayerStore.Instance || Report.InStore != Storage.InStore || TransitUI.IsOpen)
             { Clear(); return; }
-            var timer = Stopwatch.StartNew(); int steps = 0;
+            long start = Stopwatch.GetTimestamp();
+#if STASH_PROFILE
+            Report.FrameStart = start;
+#endif
+            int steps = 0, transfers = 0;
             do
             {
                 if (!work.MoveNext())
@@ -83,14 +110,25 @@ namespace SmartStash
                             Loc.Get(Report.Preview ? "run_predicted" : "run_moved", Report.Moved, left);
                     if (Report.Approximate) Report.Summary += " " + Loc.Get("run_approximate");
                     lastSummary = Report.Summary; if (!Report.Preview) Core.Log(lastSummary);
+#if STASH_PROFILE
+                    Report.RecordFrame();
+#endif
                     Editor.ReportChanged(); return;
                 }
                 Receipt receipt = work.Current;
-                if (receipt != null) { Report.Receipts.Add(receipt); Report.Moved += receipt.Moved; }
+                if (receipt != null)
+                {
+                    Report.Receipts.Add(receipt); Report.Moved += receipt.Moved;
+                    if (receipt.Moved > 0) transfers++;
+                }
                 steps++;
-            } while (steps < 24 && timer.Elapsed.TotalMilliseconds < 3);
+                // Keep the transfer cap, but don't spend a frame on 24 cheap scan steps.
+            } while (steps < 128 && transfers < 24 && Stopwatch.GetTimestamp() - start < Stopwatch.Frequency * 3 / 1000);
+#if STASH_PROFILE
+            Report.RecordFrame();
+#endif
         }
-        internal static RouteTarget Target(GameInventory grid, Rule rule)
+        internal static RouteTarget Target(GameInventory grid, Rule rule, string key = null)
         {
             bool processing = MachineAreas.Input(grid);
             bool mouseTrap = MachineAreas.MouseTrap(grid);
@@ -98,7 +136,7 @@ namespace SmartStash
             bool fridge = Fridge.Smart(grid);
             return new RouteTarget
             {
-                Key = Storage.Key(grid), Name = Storage.Display(grid, rule),
+                Key = key ?? Storage.Key(grid), Name = Storage.Display(grid, rule),
                 Rule = AreaPolicy.EffectiveRule(rule, fridge || vending || processing, mouseTrap),
                 Fallback = !processing && !fridge && !vending && rule.Positive.Kind == "all" && !rule.Positive.Not && rule.Positive.Children.Count == 0,
                 Cold = fridge ? Fridge.Zone(grid) : ColdZone.None,
@@ -112,20 +150,23 @@ namespace SmartStash
             var packer = report.Preview ? null : PackingMachine.FindOpen(collected);
             report.Packing = packer != null;
             if (report.Packing) report.Summary = Loc.Get("pack_window_closed");
-            var keyed = collected.Where(g => Storage.Key(g) != null).OrderBy(Storage.Key, StringComparer.Ordinal).ToList();
-            report.ScannedKeys = new HashSet<string>(keyed.Select(Storage.Key));
+            var keys = new Dictionary<GameInventory, string>();
+            foreach (var grid in collected) keys[grid] = Storage.Key(grid);
+            var keyed = collected.Where(g => keys[g] != null).OrderBy(g => keys[g], StringComparer.Ordinal).ToList();
+            report.ScannedKeys = new HashSet<string>(keyed.Select(g => keys[g]));
             var grids = keyed.Where(g => report.Packing
                 ? !Storage.IsSalesCounter(g) && PackingMachine.OrdinaryStorage(g)
                 : !PackingMachine.Contains(g)).ToList();
             var rules = new Dictionary<GameInventory, Rule>();
-            foreach (var grid in grids) { rules[grid] = Storage.Read(grid, report.Preview); yield return null; }
-            var access = grids.ToDictionary(g => g, Storage.Access);
+            foreach (var grid in grids) { rules[grid] = Storage.Read(grid, keys[grid], report.Preview); yield return null; }
+            var access = grids.ToDictionary(g => g, g => Storage.Access(g, keys[g]));
             var targets = grids.Where(g => !Storage.IsSalesCounter(g) && AreaPolicy.CanTarget(access[g], rules[g].Input, Fridge.Smart(g), Vending.Machine(g) != null, report.Options.Enabled, MachineAreas.Input(g)))
-                .Select(g => Target(g, rules[g])).ToList();
+                .Select(g => Target(g, rules[g], keys[g])).ToList();
             bool vendingEnabled = targets.Any(t => t.Vending);
             var sources = grids.Where(g => access[g].Remove && Storage.RemoveSupported(g)).ToList();
             if (packer != null && Storage.Access(packer.Output).Remove) sources.Add(packer.Output);
-            report.SourceKeys = new HashSet<string>(sources.Select(Storage.Key));
+            if (packer != null && !keys.ContainsKey(packer.Output)) keys[packer.Output] = Storage.Key(packer.Output);
+            report.SourceKeys = new HashSet<string>(sources.Select(g => keys[g]));
             report.SourceCount = sources.Count; report.TargetCount = targets.Count;
             var parents = new HashSet<GameItem>(grids.Select(g => g.GetParentItem()).Where(Storage.IsContainerBody));
             foreach (var grid in sources.Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())
@@ -133,34 +174,42 @@ namespace SmartStash
                 GameItem p = grid.GetParentItem(); int depth = 0;
                 while (p != null && depth++ < 64) { parents.Add(p); p = p.parentInventory == null ? null : p.parentInventory.GetParentItem(); }
             }
-            foreach (RouteTarget target in targets) target.Furnace = MachineAreas.FurnaceInput(target.Native as GameInventory);
             MachineAreas.ConfigureTargets(targets);
-            List<string> protectedIds = Storage.ProtectedIds();
+            var protectedIds = new HashSet<string>(Storage.ProtectedIds(), StringComparer.Ordinal);
+            bool needText = report.Packing || targets.Any(t => t.Rule.Uses("text"));
+            bool needName = needText || targets.Any(t => t.Rule.Uses("name"));
             var seen = new HashSet<GameItem>();
             foreach (var source in sources)
+            {
+                string sourceKey = keys[source];
+                ColdZone sourceCold = Fridge.Smart(source) ? Fridge.Zone(source) : ColdZone.None;
+                var output = MachineAreas.Output(source) ? source.GetParentItem() : null;
+                bool trap = MachineAreas.MouseTrap(source);
                 foreach (var item in source.childItems.ToArray().Where(i => i != null).OrderBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minY)
                     .ThenBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minX).ThenBy(i => i.uniqueId))
                 {
                     if (item.parentInventory != source || item.unitCount <= 0 || !seen.Add(item)) continue;
                     var types = new List<string>(item.GetGameItemType());
                     if (item.state != null && item.state.dict != null) types.AddRange(item.state.dict.Keys.Where(k => !types.Contains(k)));
-                    string name = item.GetDisplayName(false) ?? item.identifier;
+                    string name = needName ? item.GetDisplayName(false) ?? item.identifier : item.identifier;
                     string hold = !Storage.Accessible(source, false) ? "reason_source_locked" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "reason_not_owned" :
                         ItemPinHelper.IsPinned(item) ? "reason_pinned" : protectedIds.Contains(item.identifier) ? "reason_protected" : parents.Contains(item) ? "reason_container" : null;
-                    string text = name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray());
+                    string text = !needText ? "" : name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray());
                     if (vendingEnabled) Vending.AddStockTags(item, types);
-                    int price = VendingMachineHelper.GetVendingPrice(item);
-                    ColdZone sourceCold = Fridge.Smart(source) ? Fridge.Zone(source) : ColdZone.None;
-                    report.Items.Add(new RouteItem { Token = Storage.Key(source) + ":" + item.uniqueId, SourceKey = Storage.Key(source),
+                    int price = vendingEnabled ? VendingMachineHelper.GetVendingPrice(item) : 0;
+                    report.Items.Add(new RouteItem { Token = sourceKey + ":" + item.uniqueId, SourceKey = sourceKey,
                         Facts = new FilterFacts { Id = item.identifier, Name = name, Types = types, Text = text },
-                        HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount, Price = price, Multiplier = Vending.Multiplier(item, price),
+                        HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount, Price = price, Multiplier = vendingEnabled ? Vending.Multiplier(item, price) : 0,
                         ChillBonus = Fridge.Bonus(item, ColdZone.Chill), FreezeBonus = Fridge.Bonus(item, ColdZone.Freeze),
                         SourceCold = sourceCold, ColdReady = Fridge.Ready(item, sourceCold),
-                        OutputMachine = MachineAreas.Output(source) ? source.GetParentItem() : null,
-                        SourceMouseTrap = MachineAreas.MouseTrap(source),
+                        OutputMachine = output, SourceMouseTrap = trap,
                         Sellable = price > 0 && !HopperHelper.IsHopper(item), Native = new NativeSource { Item = item, Grid = source } });
                     yield return null;
                 }
+            }
+#if STASH_PROFILE
+            report.ScanTicks = report.ActiveTicks + (Stopwatch.GetTimestamp() - report.FrameStart);
+#endif
             if (packer != null)
             {
                 foreach (var receipt in packer.Move(report, rules, targets, new LiveSpace())) yield return receipt;
@@ -168,7 +217,7 @@ namespace SmartStash
             }
             StockOptions options = report.Options;
             IRouteSpace space = report.Preview ? (IRouteSpace)new PreviewSpace(report) : new LiveSpace();
-            foreach (Receipt receipt in AreaPolicy.Sort(report.Items, targets, space, options)) yield return receipt;
+            foreach (Receipt receipt in AreaPolicy.Sort(report.Items, targets, space, options, cooperative: true)) yield return receipt;
         }
     }
     internal sealed class LiveSpace : IRouteSpace

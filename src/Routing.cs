@@ -159,11 +159,14 @@ namespace SmartStash
         {
             foreach (RouteItem item in items)
                 if (!string.IsNullOrEmpty(item.HoldReason)) yield return new Receipt { Item = item, Reason = item.HoldReason };
-            foreach (RouteTarget target in targets.Where(t => !t.Fallback).Concat(targets.Where(t => t.Fallback)))
+            IEnumerable<RouteTarget> ordered = targets;
+            if (targets.Count > 1) ordered = targets.Where(t => !t.Fallback).Concat(targets.Where(t => t.Fallback));
+            foreach (RouteTarget target in ordered)
             {
-                var candidates = new List<RouteItem>();
-                foreach (RouteItem item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
+                var candidates = target.Vending && options.Enabled ? new List<RouteItem>() : null;
+                foreach (RouteItem item in items)
                 {
+                    if (item.Remaining <= 0 || !string.IsNullOrEmpty(item.HoldReason)) continue;
                     string reason = item.SourceKey == target.Key ? "reason_same_area" : target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
                         target.Cold != ColdZone.None && Fridge.Bonus(item, target.Cold) <= 0 ? "reason_cold_ineligible" :
                         !target.Fallback && !target.Rule.Positive.Matches(item.Facts) ? "reason_mismatch" :
@@ -197,11 +200,26 @@ namespace SmartStash
                     Existing = space.Existing(target, i.Facts.Id), Cap = i.Multiplier <= .5 ? options.LowCap : options.HighCap,
                     BaseScore = i.Price * i.Multiplier, Source = i };
                 double top;
-                double floor = StockRules.Floor(candidates.Select(candidate).ToList(), options.Minimum, options.Relative, out top);
+                var scores = candidates.Select(candidate).ToList();
+                double floor = StockRules.Floor(scores, options.Minimum, options.Relative, out top);
                 var blocked = new HashSet<RouteItem>();
+                var counts = new Dictionary<string, int>(StringComparer.Ordinal);
                 while (true)
                 {
-                    StockCandidate best = StockRules.Select(candidates.Where(i => i.Remaining > 0 && !blocked.Contains(i)).Select(candidate).ToList(), floor);
+                    // A placement may yield to the game. Re-read live counts each round,
+                    // but only once per ID even when many sources offer the same item.
+                    counts.Clear();
+                    foreach (var score in scores)
+                    {
+                        var source = (RouteItem)score.Source;
+                        score.Available = blocked.Contains(source) ? 0 : source.Remaining;
+                        if (score.Available <= 0) continue;
+                        int existing;
+                        if (!counts.TryGetValue(score.Id, out existing))
+                            counts[score.Id] = existing = space.Existing(target, score.Id);
+                        score.Existing = existing;
+                    }
+                    StockCandidate best = StockRules.Select(scores, floor);
                     if (best == null) break;
                     RouteItem item = (RouteItem)best.Source;
                     Placement p = space.Put(item, target, 1);

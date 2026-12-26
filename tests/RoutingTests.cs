@@ -42,7 +42,7 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); InitialAccess(); ProcessingPriority(); YeastPriority(); PackingBatches(); return checks;
+        Filters(); IndexedRouting(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); InitialAccess(); ProcessingPriority(); YeastPriority(); PackingBatches(); return checks;
     }
     private static void PackingBatches()
     {
@@ -453,6 +453,41 @@ internal static class RoutingTests
         var priorities = new[] { new KeyValuePair<string, int>("z", 100), new KeyValuePair<string, int>("c", 5), new KeyValuePair<string, int>("d", 5) };
         Check(OrderRules.AppendMissing(new string[0], priorities).SequenceEqual(new[] { "z", "c", "d" }), "legacy priority seeds once with stable equal-priority ties");
         Check(OrderRules.AppendMissing(new[] { "c", "z" }, priorities).SequenceEqual(new[] { "c", "z", "d" }), "saved visible order always overrides legacy numeric priority");
+    }
+    private static void IndexedRouting()
+    {
+        var areas = new List<RouteTarget> {
+            Target("ingots", Leaf("type", "REFINED_MATERIAL")),
+            Target("bottles", Group("any", Leaf("item", "wine_bottle"), Leaf("type", "wine"))),
+            Target("mixed", Group("any", Leaf("item", "soap"), Leaf("name", "named"))),
+            Target("text", Group("all", Leaf("type", "blocked", true), Leaf("text", "body"))),
+            Target("negative", Group("any", Leaf("item", "soap"), Leaf("type", "blocked", true))),
+            Target("all"), Target("none", Group("any")), Target("misc", Group("any"))
+        };
+        areas.Last().Fallback = true;
+        areas[2].Rule.Reject = Group("any", Leaf("text", "reject"));
+        Check(areas[2].Rule.Uses("text") && areas[2].Rule.Uses("name") && !areas[1].Rule.Uses("text"),
+            "name and text requirements include nested exclusions");
+        var index = new TargetIndex(areas);
+        for (int n = 0; n < 60; n++)
+        {
+            var item = Item(new[] { "wine_bottle", "metal_ingot", "soap", "other" }[n % 4], 1,
+                n % 3 == 0 ? "blocked" : n % 5 == 0 ? "wine" : "MATERIAL");
+            item.Facts.Name = n % 3 == 1 ? "named" : "other";
+            item.Facts.Text = n % 2 == 0 ? "body" : "reject";
+            index.Mark(item.Facts);
+            Check(Enumerable.Range(0, areas.Count).All(i => index.Possible(i) || AreaPolicy.Priority(areas[i], item) < 0),
+                "index never discards an eligible target or loses non-indexed alternatives");
+        }
+
+        Func<bool, List<string>> trace = cooperative => {
+            var items = Enumerable.Range(0, 96).Select(n => Item(n % 2 == 0 ? "wine_bottle" : "metal_ingot", 1)).ToList();
+            var space = new Space { Free = areas.ToDictionary(t => t.Key, t => 20) };
+            var receipts = AreaPolicy.Sort(items, areas, space, new StockOptions(), cooperative).ToList();
+            Check(receipts.Count(r => r == null) == (cooperative ? 3 : 0), "only live scheduling yields matching checkpoints");
+            return receipts.Where(r => r != null).Select(r => r.Item.Token + "/" + r.Target?.Key + "/" + r.Reason + "/" + r.Moved).ToList();
+        };
+        Check(trace(false).SequenceEqual(trace(true)), "matching checkpoints preserve all decisions and their order");
     }
     private static void Filters()
     {

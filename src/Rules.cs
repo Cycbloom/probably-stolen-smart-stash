@@ -16,6 +16,7 @@ namespace SmartStash
 
         internal FilterNode Positive { get { return Receive ?? FilterNode.Legacy(Types, Keywords, AllText, Or, true); } }
         internal FilterNode Negative { get { return Reject ?? FilterNode.Legacy(ExcludedTypes, ExcludedKeywords, ExcludeAllText, Or, false); } }
+        internal bool Uses(string kind) { return Positive.Uses(kind) || Negative.Uses(kind); }
         internal bool Matches(IEnumerable<string> types, string name, string text, string id = "")
         {
             var facts = new FilterFacts { Id = id ?? "", Name = name ?? "", Text = text ?? "", Types = types == null ? new List<string>() : types.ToList() };
@@ -121,8 +122,20 @@ namespace SmartStash
         }
         internal static StockCandidate Select(List<StockCandidate> candidates, double floor)
         {
-            return candidates.Where(c => c.Eligible && c.Next >= floor && c.Next > 0)
-                .OrderByDescending(c => c.Next).ThenBy(c => c.Id, StringComparer.Ordinal).FirstOrDefault();
+            StockCandidate best = null;
+            double score = 0;
+            foreach (var candidate in candidates)
+            {
+                if (!candidate.Eligible) continue;
+                double next = candidate.Next;
+                if (!(next >= floor && next > 0)) continue;
+                if (best == null || next > score || (next == score && string.CompareOrdinal(candidate.Id, best.Id) < 0))
+                {
+                    best = candidate;
+                    score = next;
+                }
+            }
+            return best;
         }
     }
 }

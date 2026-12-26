@@ -90,8 +90,8 @@ namespace SmartStash
         internal const string CounterRoundDownAutoKey = "counter_round_down_auto";
         internal const string LegacyCounterRoundDownKey = "counter_round_down_limit";
         private const int DefaultRoundDownCredits = 10;
-        internal static KeyCode StashKey { get { return ParseKey(stashKey?.Value, KeyCode.Tab); } }
-        internal static KeyCode ConfigKey { get { return ParseKey(configKey?.Value, KeyCode.BackQuote); } }
+        internal static KeyCode StashKey { get { return stashBinding.Read(stashKey?.Value, KeyCode.Tab); } }
+        internal static KeyCode ConfigKey { get { return configBinding.Read(configKey?.Value, KeyCode.BackQuote); } }
         internal static int CounterCrimeLimit
         {
             get { return GetCounterLimit(CounterCrimeKey, counterCrimeDefault, 0); }
@@ -137,7 +137,7 @@ namespace SmartStash
             if (PlayerStore.Instance == null) fallback?.Set(value);
             else if (ModHelper.GetModDataInt(Core.Id, key, int.MinValue) != value) ModHelper.SetModDataInt(Core.Id, key, value);
         }
-        internal static KeyCode CounterKey { get { return ParseKey(counterKey?.Value, KeyCode.R); } }
+        internal static KeyCode CounterKey { get { return counterBinding.Read(counterKey?.Value, KeyCode.R); } }
         internal static string StashKeyName { get { return KeyBindHelper.KeyName(StashKey); } }
         internal static string ConfigKeyName { get { return KeyBindHelper.KeyName(ConfigKey); } }
         internal static string CounterKeyName { get { return KeyBindHelper.KeyName(CounterKey); } }
@@ -147,9 +147,21 @@ namespace SmartStash
         internal static StockOptions StockSnapshot()
         { return new StockOptions { Enabled = VendingEnabled, Minimum = Minimum, Relative = Relative, LowCap = LowCap, HighCap = HighCap }; }
         private const string Section = "智能归仓与上货 Smart Stash & Stock";
-        private static KeyCode ParseKey(string text, KeyCode fallback)
+        private static HotkeyCache stashBinding, configBinding, counterBinding;
+        private struct HotkeyCache
         {
-            KeyCode value; return Enum.TryParse<KeyCode>(text, true, out value) ? value : fallback;
+            private string last;
+            private KeyCode value;
+            internal KeyCode Read(string text, KeyCode fallback)
+            {
+                if (text == null) return fallback;
+                if (text != last)
+                {
+                    if (!Enum.TryParse<KeyCode>(text, true, out value)) value = fallback;
+                    last = text;
+                }
+                return value;
+            }
         }
         internal static void RegisterHotkeys(ModConfig config)
         {

@@ -22,21 +22,40 @@ namespace SmartStash
         { return !(area.ProcessingInput && item.OutputMachine != null && object.ReferenceEquals(item.OutputMachine, area.InputMachine)) &&
             (!area.MouseTrap || MouseTrapBait.IsBait(item.Facts)) &&
             (area.Cold == ColdZone.None || Fridge.Bonus(item, area.Cold) > 0) && !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
+        private static readonly HashSet<string> BroadTags =
+            new HashSet<string>(CategoryGroups.All.Select(g => g.Tags[0]), StringComparer.Ordinal);
+
+        private static bool WholeGroup(FilterNode node, string tag)
+        {
+            foreach (var group in CategoryGroups.All)
+            {
+                if (group.Tags.Length > node.Children.Count || Array.IndexOf(group.Tags, tag) < 0) continue;
+                foreach (string member in group.Tags)
+                {
+                    bool found = false;
+                    foreach (var child in node.Children)
+                        if (!child.Not && child.Kind == "type" && child.Value == member) { found = true; break; }
+                    if (!found) return false;
+                }
+                return true;
+            }
+            return false;
+        }
+
         internal static int Specificity(FilterNode node, FilterFacts facts)
         {
             if (!node.Matches(facts)) return -1;
             if (node.Not) return 1;
             if (node.Kind == "item" || node.Kind == "name") return 4;
-            if (node.Kind == "type") return CategoryGroups.All.Any(g => g.Tags[0] == node.Value) ? 2 : 3;
+            if (node.Kind == "type") return BroadTags.Contains(node.Value) ? 2 : 3;
             if (!node.Group) return 2;
             int best = 0;
             foreach (var child in node.Children)
             {
                 int score = Specificity(child, facts);
+                if (score == 4) return 4;
                 // The UI saves a whole category as its individual sibling tags.
-                if (score == 3 && node.Kind == "any" && child.Kind == "type" &&
-                    CategoryGroups.All.Any(g => g.Tags.Contains(child.Value) &&
-                        g.Tags.All(tag => node.Children.Any(c => !c.Not && c.Kind == "type" && c.Value == tag))))
+                if (score == 3 && node.Kind == "any" && child.Kind == "type" && WholeGroup(node, child.Value))
                     score = 2;
                 best = Math.Max(best, score);
             }
@@ -89,25 +108,31 @@ namespace SmartStash
         private static bool Available(RouteItem item)
         { return item.Remaining > 0 && string.IsNullOrEmpty(item.HoldReason); }
 
-        private static IEnumerable<Receipt> RouteLevels(List<RouteItem> items, List<RouteTarget> targets, IRouteSpace space, StockOptions options)
+        private static IEnumerable<Receipt> RouteLevels(List<RouteItem> items, List<RouteTarget> targets, IRouteSpace space, StockOptions options, bool cooperative)
         {
             // Score each pair once. A failed or partial placement leaves the remainder
             // eligible for the next level, but never below or equal to its own home.
-            var levels = new Dictionary<RouteItem, List<RouteTarget>[]>();
+            var index = new TargetIndex(targets);
+            int scanned = 0;
+            var levels = new Dictionary<RouteItem, List<RouteTarget>[]>(items.Count);
             var home = new Dictionary<RouteItem, int>();
             foreach (var item in items.Where(Available))
             {
                 var matches = new List<RouteTarget>[5];
                 levels[item] = matches;
                 home[item] = -1;
-                foreach (var target in targets)
+                index.Mark(item.Facts);
+                for (int i = 0; i < targets.Count; i++)
                 {
+                    if (!index.Possible(i)) continue;
+                    var target = targets[i];
                     int rank = Priority(target, item);
                     if (rank < 0) continue;
                     if (target.Key == item.SourceKey) { home[item] = rank; continue; }
                     if (matches[rank] == null) matches[rank] = new List<RouteTarget>();
                     matches[rank].Add(target);
                 }
+                if (cooperative && ++scanned % 32 == 0) yield return null;
             }
             var printers = targets.Where(t => t.Printer).ToList();
             var vending = targets.Where(t => t.Vending).ToList();
@@ -137,7 +162,7 @@ namespace SmartStash
                 {
                     var machines = levels[item][rank].Where(t => (t.ProcessingInput || t.Cold != ColdZone.None) && !t.Printer).ToList();
                     if (machines.Count == 0) continue;
-                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, machines, space), space, options, false))
+                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, machines.Count == 1 ? machines : Destinations(item, machines, space), space, options, false))
                         yield return receipt;
                 }
                 // Keep stock scoring and caps across all eligible items in this tier.
@@ -152,18 +177,21 @@ namespace SmartStash
                 {
                     var stores = levels[item][rank].Where(t => !t.ProcessingInput && !t.Vending && t.Cold == ColdZone.None).ToList();
                     if (stores.Count == 0) continue;
-                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, stores, space), space, options, false))
+                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, stores.Count == 1 ? stores : Destinations(item, stores, space), space, options, false))
                         yield return receipt;
                 }
             }
         }
         internal static IEnumerable<Receipt> Sort(List<RouteItem> items, List<RouteTarget> areas, IRouteSpace space, StockOptions options)
+        { return Sort(items, areas, space, options, false); }
+
+        internal static IEnumerable<Receipt> Sort(List<RouteItem> items, List<RouteTarget> areas, IRouteSpace space, StockOptions options, bool cooperative)
         {
             var targets = areas.Where(a => !a.Vending || options.Enabled).OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
             var cold = targets.Where(a => a.Cold != ColdZone.None).ToList();
             var finished = items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None).ToList();
             if (finished.Count > 0)
-                foreach (var receipt in RouteLevels(finished, targets.Where(a => a.Vending && a.VendingPowered).ToList(), space, options))
+                foreach (var receipt in RouteLevels(finished, targets.Where(a => a.Vending && a.VendingPowered).ToList(), space, options, cooperative))
                     yield return receipt;
             foreach (var item in items.Where(Available))
             {
@@ -187,7 +215,7 @@ namespace SmartStash
             foreach (var printer in recipes)
                 foreach (var receipt in PrinterPlanner.RunPrinter(items, printer, space)) yield return receipt;
             targets.RemoveAll(t => recipes.Contains(t));
-            foreach (var receipt in RouteLevels(items, targets, space, options)) yield return receipt;
+            foreach (var receipt in RouteLevels(items, targets, space, options, cooperative)) yield return receipt;
             foreach (var item in items.Where(Available)) yield return new Receipt { Item = item, Reason = "reason_remaining" };
         }
     }

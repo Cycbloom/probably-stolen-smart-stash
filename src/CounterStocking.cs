@@ -90,7 +90,14 @@ namespace SmartStash
             { Skip(pressed, "counter_need_budget"); return; }
 
             StockPress mode = Gesture.Update(visit, pressed, now);
-            if (mode != StockPress.None) Fill(visit, client, tablet, mode == StockPress.Double);
+            if (mode == StockPress.None) return;
+#if STASH_PROFILE
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+#endif
+            Fill(visit, client, tablet, mode == StockPress.Double);
+#if STASH_PROFILE
+            Core.Log($"[Perf] counter={mode} active={timer.Elapsed.TotalMilliseconds:F2}ms");
+#endif
         }
 
         private static void Skip(bool pressed, string reason)
@@ -218,9 +225,13 @@ namespace SmartStash
             {
                 ColdZone cold = Fridge.Zone(grid);
                 if (grid == counter || roots.TryGetValue(grid, out var root) && (root == "frontInv" || root == "showcase") ||
-                    (cold == ColdZone.None ? !PackingMachine.OrdinaryStorage(grid) : PackingMachine.Contains(grid)) ||
-                    !Storage.Access(grid).Remove || !Storage.Accessible(grid, false)) continue;
-                var sourceRule = Storage.Access(grid).Insert ? Storage.Read(grid, true) : null;
+                    (cold == ColdZone.None ? !PackingMachine.OrdinaryStorage(grid) : PackingMachine.Contains(grid))) continue;
+                var key = Storage.Key(grid);
+                var access = Storage.Access(grid, key);
+                if (!access.Remove || !Storage.Accessible(grid, false)) continue;
+                var sourceRule = access.Insert ? Storage.Read(grid, key, true) : null;
+                bool needText = rule.Uses("text") || (sourceRule != null && sourceRule.Uses("text"));
+                bool needName = needText || rule.Uses("name") || (sourceRule != null && sourceRule.Uses("name"));
                 foreach (var item in grid.childItems)
                 {
                     if (item == null || item.parentInventory != grid || item.unitCount <= 0 || item.modifiedShape == null ||
@@ -228,9 +239,9 @@ namespace SmartStash
                         item.IsTag("artisan_workshop_sealed_payload") || !CanTakeColdStock(item, cold)) continue;
 
                     var types = CategoryGroups.ItemTags(item);
-                    string name = item.GetDisplayName(false) ?? item.identifier;
+                    string name = needName ? item.GetDisplayName(false) ?? item.identifier : item.identifier;
                     var facts = new FilterFacts { Id = item.identifier, Name = name, Types = types,
-                        Text = name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types) };
+                        Text = !needText ? "" : name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types) };
                     if (!AllowsStock(rule, facts, excluded, SharedStockExclusions.IsFinishedBottle(item))) continue;
                     StockRisk risk = StockRisk.Of(item);
                     if (risk.IsRisky && !allowRisk) continue;
@@ -292,26 +303,44 @@ namespace SmartStash
             long bestTotal = original;
             if (stock.Count == 0) return (best, bestTotal);
             // Check different packing orders because one large item can block the best small-item combination.
-            var orders = new[]
+            var ranked = stock.OrderBy(i => i.Risk.Priority).ThenByDescending(i => i.Preference).ThenByDescending(i => i.Chilled);
+            var orders = new List<List<Candidate>>();
+            void AddOrder(IEnumerable<Candidate> sequence)
             {
-                stock.OrderByDescending(i => i.WholePrice),
-                stock.OrderBy(i => i.WholePrice),
-                stock.OrderByDescending(i => (double)i.WholePrice / Math.Max(1L, (long)i.Item.modifiedShape.globalWidth * i.Item.modifiedShape.globalHeight)),
-                stock.OrderBy(i => Math.Abs(i.WholePrice - (budget - original)))
-            }.Select(order => order.OrderBy(i => i.Risk.Priority).ThenByDescending(i => i.Preference).ThenByDescending(i => i.Chilled).ToList()).ToList();
+                var ordered = sequence.ToList();
+                foreach (var existing in orders)
+                    if (existing.SequenceEqual(ordered)) return;
+                orders.Add(ordered);
+            }
+            AddOrder(ranked.ThenByDescending(i => i.WholePrice));
+            AddOrder(ranked.ThenBy(i => i.WholePrice));
+            AddOrder(ranked.ThenByDescending(i => (double)i.WholePrice / Math.Max(1L, (long)i.Item.modifiedShape.globalWidth * i.Item.modifiedShape.globalHeight)));
+            AddOrder(ranked.ThenBy(i => Math.Abs(i.WholePrice - (budget - original))));
 
-            void Consider(long ceiling)
+            // Until another unit becomes affordable, the same order repeats the
+            // exact same placements. Only reuse within this synchronous Plan call.
+            var nextChange = new long[orders.Count];
+            void Consider(long ceiling, bool ascending)
             {
-                foreach (var order in orders)
+                for (int index = 0; index < orders.Count; index++)
                 {
+                    if (ascending && ceiling < nextChange[index]) continue;
+                    var order = orders[index];
+                    long next = long.MaxValue;
                     var trial = new List<Move>();
                     var space = new PreviewSpace(new RouteReport());
-                    var used = new HashSet<string>(alreadyOffered, StringComparer.Ordinal);
+                    var used = requireVariety ? new HashSet<string>(alreadyOffered, StringComparer.Ordinal) : null;
                     long total = original, pendingCrime = crimeTotal;
                     foreach (var candidate in order)
                     {
                         if (requireVariety && used.Contains(candidate.Item.identifier)) continue;
                         int units = FitBudget(candidate, ceiling - total, crime, pendingCrime);
+                        if (units < candidate.Units)
+                        {
+                            long more = total + candidate.Price(units + 1);
+                            // A crime cap can bind before price does. Retry conservatively.
+                            next = Math.Min(next, more > ceiling ? more : ceiling + 1);
+                        }
                         if (units <= 0) continue;
                         int reserved = 0;
                         do
@@ -328,18 +357,24 @@ namespace SmartStash
                         if (requireVariety) used.Add(candidate.Item.identifier);
                         if (BetterTotal(total, bestTotal, budget, limit))
                         {
-                            best = new List<Move>(trial);
+                            best.Clear();
+                            best.AddRange(trial);
                             bestTotal = total;
                         }
-                        if (total == ceiling) break;
+                        // Later orders cannot improve an exact normal quote. Rounded
+                        // quotes still run their own ceiling search below.
+                        if (ceiling == budget && bestTotal == budget) return;
+                        if (bestTotal == (long)budget + 1) return;
+                        if (total == ceiling) { next = ceiling + 1; break; }
                     }
+                    nextChange[index] = next;
                 }
             }
 
             long previous = budget;
             foreach (long ceiling in QuoteCeilings(budget, limit))
             {
-                Consider(ceiling);
+                Consider(ceiling, true);
                 if (bestTotal > budget)
                 {
                     // A custom cap may be large. Refine the smallest gap we found without
@@ -347,7 +382,7 @@ namespace SmartStash
                     for (long lower = previous + 1; lower < bestTotal;)
                     {
                         long probe = lower + (bestTotal - lower - 1) / 2;
-                        Consider(probe);
+                        Consider(probe, false);
                         if (bestTotal > probe) lower = probe + 1;
                     }
                     break;
