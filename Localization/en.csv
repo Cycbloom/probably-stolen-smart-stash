@@ -162,7 +162,7 @@ printer_batches_auto,Target batches: Auto-balance
 printer_batches_help,0 = balance complete batches from available stock and tray space; 1-20 = cap each ingredient at N batches and send excess to storage.
 printer_batches_value,Target batches: {0}
 printer_chip_active,Active chip: {0} ({1})
-printer_chip_none,No recipe chip installed (recipe refill holds materials until a chip is inserted)
+printer_chip_none,No active recipe. Insert a chip and select a recipe to resume automatic refill.
 printer_fallback_downgrade_only,Lower grades only (never consume higher purity)
 printer_fallback_downgrade_then_upgrade,Step down first then higher if needed
 printer_fallback_exact_only,Selected grade only
@@ -186,7 +186,7 @@ printer_ratio_reset,Reset to Recipe Defaults
 printer_ratio_row,{0} (default {1}) -> {2}
 printer_ratios_header,Per-Batch Ratio (0 = skip ingredient)
 printer_recipe_mode,Refill by Installed Chip Ratio
-printer_recipe_mode_help,When enabled refills only active chip ingredients in ratio; disable for unrestricted automatic input.
+printer_recipe_mode_help,Only active recipe ingredients are accepted. Turning this off removes ratio and batch limits. Without a recipe no items are added.
 printer_saved,Saved · 3D Printer settings
 printer_title,3D Printer · Recipe Ratio & Ingot Purity
 processing_default,Use the game's rules to refill inputs
@@ -227,7 +227,7 @@ reason_not_sellable,Cannot be sold
 reason_permission,Put In or Take Out is disabled
 reason_pinned,Item is pinned
 reason_placed,Stored
-reason_printer_no_chip,Printer has no recipe chip installed
+reason_printer_no_chip,No active recipe or printer recipe changed
 reason_printer_ratio,Exceeds recipe ratio or not needed by chip
 reason_protected,Item is protected
 reason_quantity,Source quantity changed

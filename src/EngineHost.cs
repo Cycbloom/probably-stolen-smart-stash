@@ -181,6 +181,10 @@ namespace SmartStash
             if (source.Item.parentInventory != source.Grid || !GeneralHelper.IsItemEffectivelyOwned(source.Item) || ItemPinHelper.IsPinned(source.Item) ||
                 !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "reason_source_changed" };
             if (!Storage.Accessible(grid, true)) return new Placement { Reason = "reason_target_locked" };
+            // Sorting spans frames. A removed or switched chip invalidates the queued move.
+            if (target.Printer && (!PrinterPlanner.HasRecipe(target) ||
+                MachineAreas.ActiveRecipeId(MachineAreas.PrinterChip(grid)) != target.PrinterRecipeKey))
+                return new Placement { Reason = PrinterPlanner.ReasonNoChip };
             if (target.Vending && item.ColdReady && (!Vending.Powered(grid) || !Fridge.Ready(source.Item, item.SourceCold)))
                 return new Placement { Reason = "reason_cold_changed" };
             if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "reason_self" };

@@ -230,7 +230,7 @@ internal static class PrinterPolicyTests
             space.Existing(chest, "metal_ingot") == 3 && space.Existing(chest, "scrap_metal") == 4,
             "custom weights and explicit batch cap govern printer refill exactly");
 
-        // 5) Missing chip in RecipeMode holds materials out cleanly; disabling RecipeMode restores unrestricted processing.
+        // 5) Missing chip in RecipeMode holds materials out cleanly; disabling ratios still requires active ingredients.
         var noChipPrinter = PrinterTarget("printer", new PrinterConfig { RecipeMode = true });
         space = new Space { Free = { ["printer"] = 50, ["materials"] = 50 } };
         bag = new List<RouteItem> { MatItem("printer_plastic", 3) };
@@ -239,6 +239,34 @@ internal static class PrinterPolicyTests
             space.Existing(chest, "printer_plastic") == 3 &&
             receipts.Any(r => r.Target == noChipPrinter && r.Reason == PrinterPlanner.ReasonNoChip),
             "printer without chip explains reason and sends materials to chest");
+    }
+
+    private static void TestPrinterIntakeGuard()
+    {
+        var ingot = new PrinterIngredient { ItemId = "metal_ingot", BaseCount = 3 };
+        foreach (bool ratios in new[] { true, false })
+        foreach (string state in new[] { "empty", "inactive", "purity", "missing-config" })
+        {
+            var printer = PrinterTarget("printer", new PrinterConfig { RecipeMode = ratios }, ingot);
+            if (state == "empty") printer.PrinterRecipe.Clear();
+            if (state == "inactive") printer.PrinterRecipeKey = "";
+            if (state == "purity") { printer.PrinterSpec.IngotPurity = IngotPurityPolicy.High; printer.PrinterRecipe = null; }
+            if (state == "missing-config") printer.PrinterSpec = null;
+            var chest = ChestTarget("store");
+            var space = new Space { Free = { ["printer"] = 30, ["store"] = 30 } };
+            var items = new List<RouteItem> { MatItem("metal_ingot", 6), MatItem("scrap_metal", 2), MatItem("wine_bottle") };
+            items[2].Facts.Types = new List<string> { "HOUSEHOLD_GOOD" };
+            var receipts = AreaPolicy.Sort(items, new List<RouteTarget> { printer, chest }, space, new StockOptions()).ToList();
+            Check(space.Free["printer"] == 30 && space.Existing(chest, "metal_ingot") == 6 &&
+                items[2].Remaining == 1 && receipts.Any(r => r.Reason == PrinterPlanner.ReasonNoChip),
+                "inactive printer never takes loose goods or blocks storage: " + state + " ratios=" + ratios);
+        }
+        var active = PrinterTarget("active", new PrinterConfig { RecipeMode = false }, ingot);
+        var free = new Space { Free = { ["active"] = 30 } };
+        var bag = new List<RouteItem> { MatItem("metal_ingot", 2), MatItem("scrap_metal", 2), MatItem("wine_bottle") };
+        AreaPolicy.Sort(bag, new List<RouteTarget> { active }, free, new StockOptions()).ToList();
+        Check(free.Existing(active, "metal_ingot") == 2 && free.Free["active"] == 28,
+            "disabling ratios still limits input to active ingredients");
     }
 
     private static void TestIngotPuritySelectionInRouting()
@@ -393,6 +421,22 @@ internal static class PrinterPolicyTests
             parsedRecipe[0].ItemId == "metal_ingot" && parsedRecipe[0].BaseCount == 1 &&
             parsedRecipe[1].ItemId == "scrap_metal" && parsedRecipe[1].BaseCount == 4,
             "ExtractPrinterRecipe reads multi-ingredient requirements from chip tags");
+
+        var programmable = (GameItem)FormatterServices.GetUninitializedObject(typeof(GameItemElement));
+        Field(programmable, typeof(GameItem), "<identifier>k__BackingField", ProgrammableChipHelper.IDENTIFIER);
+        Field(programmable, typeof(GameItem), "<state>k__BackingField", chipState);
+        Field(programmable, typeof(GameItem), "<modifiedState>k__BackingField", chipState);
+        chipState.dict.Add(ProgrammableChipHelper.PROGRAMMABLE_CHIP_TAG,
+            new TagState(ProgrammableChipHelper.PROGRAMMABLE_CHIP_TAG, "Programmable") { valueEnabled = true });
+        string inactive;
+        Check(MachineAreas.ExtractPrinterRecipe(programmable, out inactive).Count == 0 && string.IsNullOrEmpty(inactive),
+            "a programmable chip with no active program ignores residual ingredient tags");
+        chipState.dict[ProgrammableChipHelper.ACTIVE_STRING] =
+            new TagState(ProgrammableChipHelper.ACTIVE_STRING, "Active") { valueEnabled = true }.SetString("printer_chip_test");
+        Check(MachineAreas.ExtractPrinterRecipe(programmable, out inactive).Count == 2 && inactive == "printer_chip_test",
+            "selecting a recipe restores programmable chip intake");
+        chipState.dict.Remove(ProgrammableChipHelper.ACTIVE_STRING);
+        chipState.dict.Remove(ProgrammableChipHelper.PROGRAMMABLE_CHIP_TAG);
 
         // Native PreviewSpace atomic batch check: batch 2 (5 more cells) must not start on a 6-cell grid after batch 1 fills 5 cells.
         var report = new RouteReport { Preview = true };
@@ -782,6 +826,7 @@ internal static class PrinterPolicyTests
     internal static int RunAll()
     {
         checks = 0;
+        TestPrinterIntakeGuard();
         TestRecipeWithMaterialFurnace();
         TestUnifiedPriorities();
         TestConfigRoundtrip();

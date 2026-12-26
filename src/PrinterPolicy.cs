@@ -175,13 +175,6 @@ namespace SmartStash
             return TotalIngotMix(recipeKey) > 0;
         }
 
-        internal bool HasAnyCustomMix()
-        {
-            foreach (var pair in IngotMixes)
-                if (TotalIngotMix(pair.Key) > 0) return true;
-            return false;
-        }
-
         internal void SetIngotMix(string recipeKey, string purityId, int count, int maxTotal = MaxWeight)
         {
             if (string.IsNullOrEmpty(recipeKey) || IngotPurityPolicy.LevelOf(purityId) <= 0) return;
@@ -402,12 +395,10 @@ namespace SmartStash
             internal int Order;
         }
 
-        internal static bool HasPolicy(RouteTarget target)
+        internal static bool HasRecipe(RouteTarget target)
         {
-            if (target == null || !target.Printer || target.PrinterSpec == null) return false;
-            return target.PrinterSpec.RecipeMode ||
-                !string.IsNullOrEmpty(IngotPurityPolicy.NormalizePurity(target.PrinterSpec.IngotPurity)) ||
-                target.PrinterSpec.HasAnyCustomMix();
+            return target.PrinterSpec != null && !string.IsNullOrWhiteSpace(target.PrinterRecipeKey) &&
+                target.PrinterRecipe != null && target.PrinterRecipe.Count > 0;
         }
 
         internal static string ItemMaterialId(RouteItem item)
@@ -459,6 +450,13 @@ namespace SmartStash
 
         internal static IEnumerable<Receipt> RunPrinter(List<RouteItem> items, RouteTarget target, IRouteSpace space)
         {
+            if (!HasRecipe(target))
+            {
+                foreach (var item in items)
+                    if (item.Remaining > 0 && string.IsNullOrEmpty(item.HoldReason) && AreaPolicy.Accepts(item, target))
+                        yield return new Receipt { Item = item, Target = target, Reason = ReasonNoChip };
+                yield break;
+            }
             if (target.PrinterPrepareItem != null)
                 foreach (var item in items) target.PrinterPrepareItem(item);
             PrinterConfig spec = target.PrinterSpec;
@@ -469,7 +467,9 @@ namespace SmartStash
                 if (item.Remaining <= 0 || !string.IsNullOrEmpty(item.HoldReason)) continue;
                 string preReject = item.SourceKey == target.Key ? "reason_same_area" :
                     target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
-                    !AreaPolicy.Accepts(item, target) ? "reason_mismatch" : null;
+                    !AreaPolicy.Accepts(item, target) ? "reason_mismatch" :
+                    !spec.RecipeMode && !target.PrinterRecipe.Any(ing => ing.ItemId == ItemMaterialId(item) && ing.BaseCount > 0)
+                        ? ReasonRatio : null;
                 if (preReject != null)
                 {
                     if (item.SourceKey == target.Key) item.HoldReason = "reason_sorted";
@@ -483,19 +483,12 @@ namespace SmartStash
 
             if (!spec.RecipeMode)
             {
-                foreach (var receipt in RunLegacyWithPurity(candidates, target, spec, space))
+                foreach (var receipt in RunWithoutRatios(candidates, target, spec, space))
                     yield return receipt;
                 yield break;
             }
 
             IList<PrinterIngredient> recipe = target.PrinterRecipe;
-            if (recipe == null || recipe.Count == 0)
-            {
-                foreach (var c in candidates)
-                    yield return new Receipt { Item = c.Item, Target = target, Reason = ReasonNoChip };
-                yield break;
-            }
-
             var active = new List<ActiveIngredient>();
             var activeById = new Dictionary<string, ActiveIngredient>(StringComparer.Ordinal);
             for (int i = 0; i < recipe.Count; i++)
@@ -817,7 +810,7 @@ namespace SmartStash
             return best;
         }
 
-        private static IEnumerable<Receipt> RunLegacyWithPurity(
+        private static IEnumerable<Receipt> RunWithoutRatios(
             List<CandidateEntry> candidates,
             RouteTarget target,
             PrinterConfig spec,

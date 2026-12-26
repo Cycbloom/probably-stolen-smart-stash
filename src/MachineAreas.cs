@@ -68,11 +68,18 @@ namespace SmartStash
             string key = Storage.Key(grid);
             if (key != null && config != null) Storage.SaveSetting("printer:" + key, config.Serialize());
         }
+        internal static string ActiveRecipeId(GameItem chip)
+        {
+            if (chip == null) return "";
+            return (ProgrammableChipHelper.IsProgrammableChip(chip)
+                ? ProgrammableChipHelper.GetActiveId(chip) : chip.identifier) ?? "";
+        }
         internal static List<PrinterIngredient> ExtractPrinterRecipe(GameItem chip, out string recipeKey)
         {
-            recipeKey = "";
+            recipeKey = ActiveRecipeId(chip);
             var result = new List<PrinterIngredient>();
-            if (chip == null) return result;
+            // A programmable chip can retain copied ingredient tags after deselection.
+            if (string.IsNullOrWhiteSpace(recipeKey)) return result;
             var required = MachineProgressHelper.GetAdditionalRequiredItems(chip);
             if (required != null)
             {
@@ -97,11 +104,6 @@ namespace SmartStash
                     ing.BaseCount += count;
                 }
             }
-            string activeId = ProgrammableChipHelper.IsProgrammableChip(chip)
-                ? ProgrammableChipHelper.GetActiveId(chip)
-                : chip.identifier;
-            if (!string.IsNullOrEmpty(activeId)) recipeKey = activeId;
-            else if (result.Count > 0) recipeKey = string.Join(";", result.ConvertAll(r => r.ItemId + "=" + r.BaseCount).ToArray());
             return result;
         }
         internal static void ConfigureTargets(List<RouteTarget> targets)

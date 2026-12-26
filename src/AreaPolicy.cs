@@ -109,7 +109,7 @@ namespace SmartStash
                     matches[rank].Add(target);
                 }
             }
-            var printers = targets.Where(PrinterPlanner.HasPolicy).ToList();
+            var printers = targets.Where(t => t.Printer).ToList();
             var vending = targets.Where(t => t.Vending).ToList();
             bool furnace = targets.Any(t => t.Furnace);
             for (int rank = 4; rank >= 0; rank--)
@@ -135,7 +135,7 @@ namespace SmartStash
                     .ThenBy(i => levels[i][rank].Count(a => a.Cold != ColdZone.None));
                 foreach (var item in FurnaceFlux.OrderForProcessing(ordered, furnace))
                 {
-                    var machines = levels[item][rank].Where(t => (t.ProcessingInput || t.Cold != ColdZone.None) && !PrinterPlanner.HasPolicy(t)).ToList();
+                    var machines = levels[item][rank].Where(t => (t.ProcessingInput || t.Cold != ColdZone.None) && !t.Printer).ToList();
                     if (machines.Count == 0) continue;
                     foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, machines, space), space, options, false))
                         yield return receipt;
@@ -183,7 +183,7 @@ namespace SmartStash
                 yield return new Receipt { Item = item, Reason = item.HoldReason };
             }
             // Recipe demand is bounded by the chip. Never retry it as an unlimited input.
-            var recipes = targets.Where(t => t.ProcessingInput && PrinterPlanner.HasPolicy(t) && t.PrinterSpec.RecipeMode).ToList();
+            var recipes = targets.Where(t => t.Printer && (!PrinterPlanner.HasRecipe(t) || t.PrinterSpec.RecipeMode)).ToList();
             foreach (var printer in recipes)
                 foreach (var receipt in PrinterPlanner.RunPrinter(items, printer, space)) yield return receipt;
             targets.RemoveAll(t => recipes.Contains(t));
