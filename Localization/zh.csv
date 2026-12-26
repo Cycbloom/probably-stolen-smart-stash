@@ -65,8 +65,14 @@ machine_input,加工原料区
 machine_module,模组区
 machine_output,产物输出区
 machine_power,电源区
+machine_trap,诱饵槽
 menu_config,智能归仓配置
 misc,其它杂物
+mousetrap_detail,开启「允许放入（补料）」后，按规则优先从主库存或食物区补入 1 份加工奶酪；不会把其他食物或老鼠放进夹子。
+mousetrap_help,空捕鼠夹会优先自动放入 1 份加工奶酪；开启「允许拿出（捕获物）」时只取走捕获的老鼠，保留夹内奶酪。
+mousetrap_purpose,自动补充加工奶酪
+mousetrap_sources,从已允许拿出的区域取奶酪；即使奶酪已放在食品区，也会优先补进空捕鼠夹。
+mousetrap_title,捕鼠夹 · 自动补充奶酪
 no_exclusions,还没有排除物品
 option_config,配置归仓动作与类别
 option_config_help,鼠标指向一个位置，分别允许放入、允许拿出，再选择收纳类别。没有指向时打开总览。
@@ -139,6 +145,7 @@ reason_excluded,本位置排除
 reason_furnace_flux,熔炉已有高级助熔剂，无需再放助熔剂
 reason_in_fridge,已在对应冰箱分区
 reason_in_storage,已在对应储藏区
+reason_in_trap,诱饵奶酪留在捕鼠夹内
 reason_ingot_purity,金属锭纯度不符合打印机设置
 reason_keep_cold,已加工，留在冰箱保冷
 reason_mismatch,接收条件不符
@@ -165,6 +172,7 @@ reason_source_limit,来源的原生保留数量或取货限制
 reason_source_locked,来源上锁或无法访问
 reason_special_estimate,特殊槽位：无法精确预演，以下去向为保守估算；执行时由原生检查
 reason_target_locked,位置上锁或无法访问
+reason_trap_full,捕鼠夹已有奶酪
 remove,点击移除
 remove_named,{0} × 移除
 restock_area_off,自动补货已暂停。开启上方允许放入后生效；补货参数和排除物品仍可在这里设置。
@@ -219,6 +227,7 @@ tags_hide,收起具体标签
 tags_show,展开具体标签
 take_only,只允许从这里拿出物品，自动寻找已经允许放入的合适位置。
 take_out,允许拿出
+take_out_caught,允许拿出（捕获物）
 take_out_finished,允许拿出（成品出货）
 take_out_unavailable,允许拿出（此位置不支持）
 title,智能归仓

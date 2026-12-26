@@ -97,10 +97,10 @@ namespace SmartStash
             foreach (var grid in grids) { rules[grid] = Storage.Read(grid); yield return null; }
             var access = grids.ToDictionary(g => g, Storage.Access);
             var targets = grids.Where(g => AreaPolicy.CanTarget(access[g], rules[g].Input, Fridge.Smart(g), Vending.Machine(g) != null, report.Options.Enabled, MachineAreas.Input(g)))
-                .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = AreaPolicy.EffectiveRule(rules[g], Fridge.Smart(g) || Vending.Machine(g) != null || MachineAreas.Input(g)),
+                .Select(g => new RouteTarget { Key = Storage.Key(g), Name = Storage.Display(g, rules[g]), Rule = AreaPolicy.EffectiveRule(rules[g], Fridge.Smart(g) || Vending.Machine(g) != null || MachineAreas.Input(g), MachineAreas.MouseTrap(g)),
                     Fallback = !MachineAreas.Input(g) && !Fridge.Smart(g) && Vending.Machine(g) == null && rules[g].Positive.Kind == "all" && !rules[g].Positive.Not && rules[g].Positive.Children.Count == 0,
                     Cold = Fridge.Smart(g) ? Fridge.Zone(g) : ColdZone.None,
-                    ProcessingInput = MachineAreas.Input(g), InputMachine = MachineAreas.Input(g) ? g.GetParentItem() : null,
+                    ProcessingInput = MachineAreas.Input(g), MouseTrap = MachineAreas.MouseTrap(g), InputMachine = MachineAreas.Input(g) ? g.GetParentItem() : null,
                     Vending = Vending.Machine(g) != null, VendingPowered = Vending.Machine(g) != null && Vending.Powered(g), Native = g }).ToList();
             var sources = grids.Where(g => access[g].Remove && Storage.RemoveSupported(g)).ToList();
             report.SourceKeys = new HashSet<string>(sources.Select(Storage.Key));
@@ -133,6 +133,7 @@ namespace SmartStash
                         ChillBonus = Fridge.Bonus(item, ColdZone.Chill), FreezeBonus = Fridge.Bonus(item, ColdZone.Freeze),
                         SourceCold = sourceCold, ColdReady = Fridge.Ready(item, sourceCold),
                         OutputMachine = MachineAreas.Output(source) ? source.GetParentItem() : null,
+                        SourceMouseTrap = MachineAreas.MouseTrap(source),
                         Sellable = price > 0 && !HopperHelper.IsHopper(item), Native = new NativeSource { Item = item, Grid = source } });
                     yield return null;
                 }

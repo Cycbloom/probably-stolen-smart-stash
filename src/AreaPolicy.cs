@@ -6,20 +6,21 @@ namespace SmartStash
 {
     internal static class AreaPolicy
     {
-        internal static bool SafeSource(bool allowRemove, bool machine, bool outputOnly, bool vending, bool fridge)
+        internal static bool SafeSource(bool allowRemove, bool machine, bool outputOnly, bool vending, bool fridge, bool mouseTrap = false)
         {
-            return allowRemove && !vending && (!machine || outputOnly || fridge);
+            return allowRemove && !vending && (!machine || outputOnly || fridge || mouseTrap);
         }
         internal static bool CanTarget(AreaAccess access, bool assigned, bool fridge, bool vending, bool stockEnabled, bool processing = false)
         { return access.Insert && (vending ? stockEnabled : assigned || fridge || processing); }
-        internal static Rule EffectiveRule(Rule rule, bool automatic)
+        internal static Rule EffectiveRule(Rule rule, bool automatic, bool mouseTrap = false)
         {
             var copy = Rule.Parse(rule.Serialize());
-            if (!copy.Input && automatic) copy.Receive = new FilterNode { Kind = "all" };
+            if (!copy.Input && automatic) copy.Receive = mouseTrap ? MouseTrapBait.BaitFilter() : new FilterNode { Kind = "all" };
             return copy;
         }
         internal static bool Accepts(RouteItem item, RouteTarget area)
         { return !(area.ProcessingInput && item.OutputMachine != null && object.ReferenceEquals(item.OutputMachine, area.InputMachine)) &&
+            (!area.MouseTrap || MouseTrapBait.IsBait(item.Facts)) &&
             (area.Cold == ColdZone.None || Fridge.Bonus(item, area.Cold) > 0) && !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
         internal static int Specificity(FilterNode node, FilterFacts facts)
         {
@@ -71,6 +72,14 @@ namespace SmartStash
                     yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
                 }
                 foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, cold, space), space, options, false)) yield return receipt;
+            }
+            // Keep unconsumed cheese bait inside active mousetraps even when Take Out is enabled for caught items.
+            var traps = areas.Where(a => a.MouseTrap).ToList();
+            foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason) &&
+                i.SourceMouseTrap && MouseTrapBait.IsBait(i.Facts) && traps.Any(t => t.Key == i.SourceKey)))
+            {
+                item.HoldReason = "reason_in_trap";
+                yield return new Receipt { Item = item, Reason = item.HoldReason };
             }
             // Native processing inputs have priority over vending and ordinary storage.
             var processing = areas.Where(a => a.ProcessingInput && !a.Vending && a.Cold == ColdZone.None).ToList();

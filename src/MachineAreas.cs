@@ -18,7 +18,14 @@ namespace SmartStash
             }
             return "";
         }
-        internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients"; }
+        internal static bool MouseTrap(GameInventory grid)
+        {
+            if (grid == null) return false;
+            GameItem owner = grid.GetParentItem();
+            if (owner == null || !(owner.IsTag(RatTrap.MOUSE_TRAP_TAG) || owner.identifier == "mouse_trap")) return false;
+            return grid is GameSlotInventory && (grid.IsTag(RatTrap.MOUSE_TRAP_TAG) || Role(grid) == "trap");
+        }
+        internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients" || MouseTrap(grid); }
         internal static bool Output(GameInventory grid) { return Role(grid) == "output"; }
         internal static bool FurnaceInput(GameInventory grid)
         {
@@ -104,6 +111,7 @@ namespace SmartStash
             {
                 var grid = target.Native as GameInventory;
                 target.Furnace = FurnaceInput(grid);
+                target.MouseTrap = MouseTrap(grid);
                 target.Printer = PrinterInput(grid);
                 if (target.Printer)
                 {
@@ -176,7 +184,7 @@ namespace SmartStash
         }
         internal static string Label(string role)
         {
-            switch (role) { case "input": return Loc.Get("machine_input"); case "ingredients": return Loc.Get("machine_ingredients"); case "output": return Loc.Get("machine_output"); case "module": return Loc.Get("machine_module"); case "power": return Loc.Get("machine_power"); default: return ""; }
+            switch (role) { case "input": return Loc.Get("machine_input"); case "ingredients": return Loc.Get("machine_ingredients"); case "output": return Loc.Get("machine_output"); case "module": return Loc.Get("machine_module"); case "power": return Loc.Get("machine_power"); case "trap": return Loc.Get("machine_trap"); default: return ""; }
         }
     }
 }

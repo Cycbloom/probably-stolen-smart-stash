@@ -37,6 +37,16 @@ namespace SmartStash
             return grids.Where(g => g != null && g.GetParentItem() == item).Distinct()
                 .OrderBy(g => g.identifier ?? "", StringComparer.Ordinal).ThenBy(g => g.widthPixels).ThenBy(g => g.heightPixels).ToList();
         }
+        internal static List<GameSlotInventory> TrapSlots(GameItem item)
+        {
+            if (item == null || (!item.IsTag(RatTrap.MOUSE_TRAP_TAG) && item.identifier != "mouse_trap"))
+                return new List<GameSlotInventory>();
+            var slots = GraphUtils.FindChildrenType<GameSlotInventory>(item, null, null);
+            var primary = RatTrap.GetTrapSlot(item);
+            if (primary != null && !slots.Contains(primary)) slots.Add(primary);
+            return slots.Where(s => s != null && s.GetParentItem() == item).Distinct()
+                .OrderBy(s => s.identifier ?? "", StringComparer.Ordinal).ThenBy(s => s.GetType().Name, StringComparer.Ordinal).ToList();
+        }
         internal static string Key(GameInventory grid)
         {
             if (grid == null) return null;
@@ -162,8 +172,9 @@ namespace SmartStash
         {
             var item = grid.GetParentItem();
             string role = MachineAreas.Role(grid);
+            bool mouseTrap = MachineAreas.MouseTrap(grid);
             bool output = role == "output" || (role.Length == 0 && grid.IsInsertLocked() && !grid.IsRemoveLocked());
-            return AreaPolicy.SafeSource(true, MachineAreas.Input(grid) || (item != null && item.IsGameItemType("MACHINE")), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None);
+            return AreaPolicy.SafeSource(true, MachineAreas.Input(grid) || (item != null && item.IsGameItemType("MACHINE")), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None, mouseTrap);
         }
         internal static bool IsContainerBody(GameItem item)
         { return item != null && (item.IsGameItemType("STORAGE") || item.IsGameItemType("MACHINE") || item.IsTag("LOCKED_CONTAINER_TAG") || item.IsGameItemType("SUPPLY_CRATE")); }
@@ -250,7 +261,9 @@ namespace SmartStash
         {
             // Shop fixtures may be supplied by another mod's owned-item query rather than native roots.
             // Keep the actual bag's grids and IDs; never assign the fixture's mounting slot to the bag.
-            return all.Concat(owned).Where(i => i != null).Distinct().SelectMany(Grids).Cast<GameInventory>().Distinct().ToList();
+            return all.Concat(owned).Where(i => i != null).Distinct()
+                .SelectMany(i => Grids(i).Cast<GameInventory>().Concat(TrapSlots(i).Cast<GameInventory>()))
+                .Distinct().ToList();
         }
         internal static string Name(GameInventory grid)
         {
@@ -258,6 +271,7 @@ namespace SmartStash
             ColdZone zone = Fridge.Zone(grid);
             if (zone != ColdZone.None) return p.GetDisplayName(false) + " / " + Fridge.Name(zone);
             string role = MachineAreas.Label(MachineAreas.Role(grid));
+            if (p != null && role.Length == 0 && MachineAreas.MouseTrap(grid)) role = MachineAreas.Label("trap");
             if (p != null && role.Length > 0) return p.GetDisplayName(false) + " / " + role;
             return p == null ? (Key(grid) ?? Loc.Get("storage_temp")) : p.GetDisplayName(false) + " / " + (grid.identifier ?? Loc.Get("storage_slot"));
         }

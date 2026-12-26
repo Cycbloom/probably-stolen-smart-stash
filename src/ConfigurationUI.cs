@@ -116,6 +116,7 @@ namespace SmartStash
             if (!smoke && entry.Grid != null)
             {
                 if (Fridge.Smart(entry.Grid)) return WithCategoryLimit(entry, Loc.Get("fridge_purpose", Fridge.Name(Fridge.Zone(entry.Grid))));
+                if (MachineAreas.MouseTrap(entry.Grid)) return entry.Rule.Input ? AreaFilters.Purpose(entry.Rule, TypeName) : Loc.Get("mousetrap_purpose");
                 if (MachineAreas.Input(entry.Grid)) return Loc.Get("processing_purpose", entry.Rule.Input ? AreaFilters.Purpose(entry.Rule, TypeName) : Loc.Get("processing_default"));
             }
             return AreaFilters.Purpose(entry.Rule, TypeName);
@@ -133,12 +134,14 @@ namespace SmartStash
             bool fridge = !smoke && Fridge.Zone(entry.Grid) != ColdZone.None;
             bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
             bool processing = !smoke && entry.Grid != null && MachineAreas.Input(entry.Grid);
+            bool mouseTrap = !smoke && entry.Grid != null && MachineAreas.MouseTrap(entry.Grid);
             if (!smoke && Storage.OpenedSupplyCrate(entry.Grid)) b.AddLabel(Loc.Get("crate_help"));
             if (fridge) b.AddLabel(Loc.Get("fridge_help"));
+            if (mouseTrap) b.AddLabel(Loc.Get("mousetrap_help"));
             b.BeginRow(20, TextAnchor.MiddleLeft);
             b.AddToggle(machine ? Loc.Get("put_in_restock") : fridge || processing ? Loc.Get("put_in_refill") : Loc.Get("put_in"), entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
             bool removeSupported = smoke || Storage.RemoveSupported(entry.Grid);
-            b.AddToggle(removeSupported ? (fridge ? Loc.Get("take_out_finished") : Loc.Get("take_out")) : Loc.Get("take_out_unavailable"), removeSupported && entry.Access.Remove, on => { StopPick(); entry.Access.Remove = on; PersistAccess(); });
+            b.AddToggle(removeSupported ? (fridge ? Loc.Get("take_out_finished") : mouseTrap ? Loc.Get("take_out_caught") : Loc.Get("take_out")) : Loc.Get("take_out_unavailable"), removeSupported && entry.Access.Remove, on => { StopPick(); entry.Access.Remove = on; PersistAccess(); });
             if (!removeSupported) b.Last.SetInteractable(false);
             b.End();
             b.AddLabel(Loc.Get("current_purpose", Purpose(entry))); b.Last.SetTextColor(Accent);
@@ -160,6 +163,12 @@ namespace SmartStash
             if (processing)
             {
                 if (!smoke && MachineAreas.PrinterInput(entry.Grid)) PrinterUI.Options(b, entry, status, Render);
+                else if (mouseTrap)
+                {
+                    b.AddHeader(Loc.Get("mousetrap_title"));
+                    b.AddLabel(Loc.Get("mousetrap_detail"));
+                    b.AddLabel(Loc.Get("mousetrap_sources")); b.Last.SetTextColor(Muted);
+                }
                 else
                 {
                     b.AddHeader(Loc.Get("processing_title"));

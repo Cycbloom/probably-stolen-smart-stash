@@ -89,6 +89,50 @@ namespace SmartStash
             int removed; sourceRemovals.TryGetValue(native, out removed); sourceRemovals[native] = removed + amount;
             return new Placement { Amount = amount };
         }
+        private Placement PutSlot(RouteItem item, RouteTarget target, GameSlotInventory slotGrid, GameItem sourceItem, int requested)
+        {
+            if (slotGrid.childItem != null)
+            {
+                if (sourceRemovals.ContainsKey(slotGrid.childItem))
+                {
+                    report.Approximate = true;
+                    return new Placement { Reason = "reason_refill_estimate" };
+                }
+                if (!sourceItem.MayStack(slotGrid.childItem))
+                    return new Placement { Reason = "reason_native_rejection" };
+                int added; stackAdds.TryGetValue(slotGrid.childItem, out added);
+                var existingSlot = slotGrid.GetIncompleteItemInventorySlot(slotGrid.childItem);
+                int stackAmount = Math.Min(requested, Math.Min(NativeLimits.AddOnce(slotGrid.childItem, slotGrid, existingSlot),
+                    Math.Max(0, NativeLimits.Capacity(slotGrid.childItem, slotGrid, existingSlot) - slotGrid.childItem.unitCount - added)));
+                if (stackAmount <= 0) return new Placement { Reason = "reason_native_rejection" };
+                stackAdds[slotGrid.childItem] = added + stackAmount;
+                return Accepted(item, target, stackAmount);
+            }
+            List<Reservation> pending;
+            if (!reservations.TryGetValue(slotGrid, out pending)) reservations[slotGrid] = pending = new List<Reservation>();
+            if (pending.Count > 0)
+            {
+                Reservation r = pending[0];
+                if (!sourceItem.MayStack(r.Template))
+                    return new Placement { Reason = "reason_native_rejection" };
+                var virtualSlot = new SlotMarker { inventory = slotGrid, item = r.Template, targetItem = r.Template, itemGridShape = r.Shape };
+                int stackAmount = Math.Min(requested, Math.Min(NativeLimits.AddOnce(r.Template, slotGrid, virtualSlot), Math.Max(0, r.Limit - r.Units)));
+                if (stackAmount > 0) { r.Units += stackAmount; return Accepted(item, target, stackAmount); }
+                return new Placement { Reason = "reason_native_rejection" };
+            }
+            SlotMarker slot = slotGrid.TryFindOneValidInventorySlot(sourceItem);
+            if (slot == null || slot.numTransfer <= 0) return new Placement { Reason = "reason_native_rejection" };
+            int amount = Math.Min(requested, slot.numTransfer);
+            GridShape reservedShape = slot.itemGridShape != null ? slot.itemGridShape.Clone() : new GridShapeBuilder(1, 1).Build();
+            pending.Add(new Reservation
+            {
+                Template = sourceItem,
+                Shape = reservedShape,
+                Units = amount,
+                Limit = Math.Max(amount, NativeLimits.Capacity(sourceItem, slotGrid, slot))
+            });
+            return Accepted(item, target, amount);
+        }
         public Placement Put(RouteItem item, RouteTarget target, int requested)
         {
             var source = (NativeSource)item.Native; var grid = (GameInventory)target.Native;
@@ -98,6 +142,8 @@ namespace SmartStash
             if (requested <= 0) return new Placement { Reason = "reason_source_limit" };
             if (!Storage.Accessible(grid, true)) return new Placement { Reason = "reason_target_locked" };
             if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "reason_self" };
+            var slotGrid = grid as GameSlotInventory;
+            if (slotGrid != null) return PutSlot(item, target, slotGrid, source.Item, requested);
             var native = grid as GameGridInventory;
             if (native == null)
             {

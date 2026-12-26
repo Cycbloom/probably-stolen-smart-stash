@@ -31,6 +31,7 @@ namespace SmartStash
         internal bool ColdReady;
         internal ColdZone SourceCold;
         internal object OutputMachine;
+        internal bool SourceMouseTrap;
         internal double Multiplier;
         internal bool Sellable;
         internal string MaterialId = "";
@@ -49,6 +50,7 @@ namespace SmartStash
         internal bool VendingPowered = true;
         internal ColdZone Cold;
         internal bool ProcessingInput;
+        internal bool MouseTrap;
         internal bool Furnace;
         internal bool Printer;
         internal string PrinterRecipeKey = "";
@@ -126,6 +128,29 @@ namespace SmartStash
             foreach (RouteItem item in deferred) yield return item;
         }
     }
+    internal static class MouseTrapBait
+    {
+        internal const string BaitId = "processed_cheese";
+
+        internal static bool IsBait(FilterFacts facts)
+        { return facts != null && IsBait(facts.Id); }
+
+        internal static bool IsBait(string id)
+        { return id == BaitId; }
+
+        internal static FilterNode BaitFilter()
+        { return new FilterNode { Kind = "item", Value = BaitId }; }
+
+        internal static string RejectReason(RouteItem item, RouteTarget target, IRouteSpace space)
+        {
+            if (item == null || target == null || !target.MouseTrap) return null;
+            if (!IsBait(item.Facts)) return "reason_mismatch";
+            return space != null && space.Existing(target, BaitId) > 0 ? "reason_trap_full" : null;
+        }
+
+        internal static int TransferLimit(RouteTarget target)
+        { return target != null && target.MouseTrap ? 1 : int.MaxValue; }
+    }
     internal static class Routing
     {
         // Both preview and real execution use exactly this ordering, matching and policy engine.
@@ -141,6 +166,7 @@ namespace SmartStash
                     string reason = item.SourceKey == target.Key ? "reason_same_area" : target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
                         target.Cold != ColdZone.None && Fridge.Bonus(item, target.Cold) <= 0 ? "reason_cold_ineligible" :
                         !target.Fallback && !target.Rule.Positive.Matches(item.Facts) ? "reason_mismatch" :
+                        MouseTrapBait.RejectReason(item, target, space) ??
                         FurnaceFlux.RejectReason(item, target, space);
                     if (reason != null)
                     {
@@ -154,7 +180,7 @@ namespace SmartStash
                     }
                     else
                     {
-                        int limit = FurnaceFlux.TransferLimit(item, target);
+                        int limit = Math.Min(FurnaceFlux.TransferLimit(item, target), MouseTrapBait.TransferLimit(target));
                         int remaining = Math.Min(item.Remaining, limit);
                         while (remaining > 0)
                         {

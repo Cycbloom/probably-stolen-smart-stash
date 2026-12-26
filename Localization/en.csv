@@ -65,8 +65,14 @@ machine_input,Processing Input
 machine_module,Module Slots
 machine_output,Output
 machine_power,Power Slots
+machine_trap,Bait Slot
 menu_config,Configure Smart Stash
 misc,Miscellaneous
+mousetrap_detail,"When Put In (refill) is enabled, empty traps take 1 processed cheese first. Other foods and animals are never placed into traps."
+mousetrap_help,"Refills empty traps with 1 processed cheese. When Take Out (caught items) is enabled, cheese bait stays in active traps while caught rats are sorted out."
+mousetrap_purpose,Refill processed cheese
+mousetrap_sources,"Draws processed cheese from areas allowing Take Out, even if already stored with food."
+mousetrap_title,Mouse Trap · Bait with Cheese
 no_exclusions,No excluded items
 option_config,Configure Smart Stash
 option_config_help,"Point at storage to set transfer permissions and categories. With no target, this opens the overview."
@@ -139,6 +145,7 @@ reason_excluded,Excluded here
 reason_furnace_flux,Furnace already has an advanced flux agent
 reason_in_fridge,Already in the correct fridge compartment
 reason_in_storage,Already in suitable storage
+reason_in_trap,Cheese bait stays in active mouse trap
 reason_ingot_purity,Ingot purity does not match printer setting
 reason_keep_cold,Finished stock stays cold
 reason_mismatch,Does not match destination rules
@@ -165,6 +172,7 @@ reason_source_limit,The game limits how much can be taken out
 reason_source_locked,Source is locked or inaccessible
 reason_special_estimate,Special slot: estimated conservatively. The game checks the move during sorting.
 reason_target_locked,Destination is locked or inaccessible
+reason_trap_full,Mouse trap already holds cheese
 remove,Click to remove
 remove_named,{0} × Remove
 restock_area_off,Enable Put In to resume restocking. You can edit limits and exclusions anytime.
@@ -219,6 +227,7 @@ tags_hide,Hide Tags
 tags_show,Show Tags
 take_only,Items can leave this area and move to eligible destinations.
 take_out,Take Out
+take_out_caught,Take Out (caught items)
 take_out_finished,Take Out (finished stock)
 take_out_unavailable,Take Out (unavailable here)
 title,Smart Stash
