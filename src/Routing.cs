@@ -58,6 +58,7 @@ namespace SmartStash
         internal List<PrinterIngredient> PrinterRecipe;
         internal Action<RouteItem> PrinterPrepareItem;
         internal Func<string, bool, int> PrinterExistingMaterial;
+        internal Func<Dictionary<string, int>> PrinterExistingIngots;
         internal Func<IList<BatchPick>, bool> PrinterCanFitBatch;
         internal object InputMachine;
         internal object Native;

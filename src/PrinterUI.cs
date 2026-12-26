@@ -77,7 +77,10 @@ namespace SmartStash
 
                         b.AddButton("-", () =>
                         {
-                            cfg.SetWeight(recipeKey, itemId, Math.Max(0, currentWeight - 1));
+                            int nextWeight = Math.Max(0, currentWeight - 1);
+                            cfg.SetWeight(recipeKey, itemId, nextWeight);
+                            if (itemId == IngotPurityPolicy.MetalIngotId)
+                                cfg.TrimIngotMix(recipeKey, nextWeight);
                             Save(grid, cfg, status);
                             render();
                         });
@@ -107,16 +110,87 @@ namespace SmartStash
             }
 
             b.AddHeader(Loc.Get("printer_purity_header"));
+            int ingotWeight = 0;
+            if (cfg.RecipeMode && !string.IsNullOrEmpty(recipeKey))
+            {
+                for (int i = 0; i < recipe.Count; i++)
+                {
+                    if (recipe[i].ItemId == IngotPurityPolicy.MetalIngotId)
+                    {
+                        ingotWeight = cfg.EffectiveWeight(recipeKey, IngotPurityPolicy.MetalIngotId, recipe[i].BaseCount);
+                        break;
+                    }
+                }
+            }
+            bool hasCustomMix = cfg.RecipeMode && ingotWeight > 0 && cfg.HasCustomMix(recipeKey);
+
             b.BeginGrid(4, 118, 34, 6);
-            PurityButton(b, grid, cfg, status, render, "", Loc.Get("printer_purity_any"));
+            PurityButton(b, grid, cfg, status, render, "", Loc.Get("printer_purity_any"), recipeKey, !hasCustomMix);
             for (int i = IngotPurityPolicy.OrderedTiers.Length - 1; i >= 0; i--)
             {
                 string tierId = IngotPurityPolicy.OrderedTiers[i];
-                PurityButton(b, grid, cfg, status, render, tierId, PurityName(tierId));
+                PurityButton(b, grid, cfg, status, render, tierId, PurityName(tierId), recipeKey, !hasCustomMix);
             }
             b.End();
 
-            if (!string.IsNullOrEmpty(cfg.IngotPurity))
+            if (cfg.RecipeMode && ingotWeight > 0 && !string.IsNullOrEmpty(recipeKey))
+            {
+                int mixSum = cfg.TotalIngotMix(recipeKey);
+                b.AddHeader(Loc.Get("printer_mix_header"));
+                if (mixSum > 0)
+                {
+                    string summaryText = Loc.Get("printer_mix_summary", mixSum, ingotWeight, FormatMixSummary(cfg, recipeKey));
+                    if (mixSum < ingotWeight)
+                        summaryText += "；" + Loc.Get("printer_mix_remainder", ingotWeight - mixSum, PurityName(cfg.IngotPurity));
+                    b.AddLabel(summaryText);
+                    b.Last.SetTextColor(Accent);
+                }
+                else
+                {
+                    b.AddLabel(Loc.Get("printer_mix_idle", PurityName(cfg.IngotPurity)));
+                    b.Last.SetTextColor(Muted);
+                }
+
+                for (int i = IngotPurityPolicy.OrderedTiers.Length - 1; i >= 0; i--)
+                {
+                    string tierId = IngotPurityPolicy.OrderedTiers[i];
+                    int tierCount = cfg.GetIngotMix(recipeKey, tierId);
+                    b.BeginRow(8, TextAnchor.MiddleLeft);
+                    b.AddLabel(Loc.Get("printer_mix_row", PurityName(tierId), tierCount));
+                    b.Last.SetFixedWidth(260);
+                    b.Last.SetTextColor(tierCount > 0 ? Accent : new Color(.88f, .88f, .84f, 1f));
+
+                    b.AddButton("-", () =>
+                    {
+                        cfg.SetIngotMix(recipeKey, tierId, Math.Max(0, tierCount - 1), ingotWeight);
+                        Save(grid, cfg, status);
+                        render();
+                    });
+                    CompactButton(b.Last, 54, 28, tierCount > 0);
+
+                    b.AddButton("+", () =>
+                    {
+                        cfg.SetIngotMix(recipeKey, tierId, tierCount + 1, ingotWeight);
+                        Save(grid, cfg, status);
+                        render();
+                    });
+                    CompactButton(b.Last, 54, 28, mixSum < ingotWeight);
+                    b.End();
+                }
+
+                if (mixSum > 0)
+                {
+                    b.AddButton(Loc.Get("printer_mix_clear"), () =>
+                    {
+                        cfg.ClearIngotMix(recipeKey);
+                        Save(grid, cfg, status);
+                        render();
+                    });
+                    CompactButton(b.Last, 240, 32, true);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(cfg.IngotPurity) || hasCustomMix)
             {
                 string fbName = FallbackName(cfg.IngotFallback);
                 b.AddButton(Loc.Get("printer_fallback_label", fbName), () =>
@@ -136,12 +210,15 @@ namespace SmartStash
             CustomUIElement status,
             Action render,
             string purityId,
-            string label)
+            string label,
+            string recipeKey,
+            bool showSelected)
         {
-            bool selected = string.Equals(cfg.IngotPurity ?? "", purityId ?? "", StringComparison.Ordinal);
+            bool selected = showSelected && string.Equals(cfg.IngotPurity ?? "", purityId ?? "", StringComparison.Ordinal);
             b.AddButton((selected ? "✓ " : "") + label, () =>
             {
                 cfg.IngotPurity = purityId ?? "";
+                cfg.ClearIngotMix(recipeKey);
                 Save(grid, cfg, status);
                 render();
             });
@@ -187,15 +264,20 @@ namespace SmartStash
             }
         }
 
+        private static string FormatMixSummary(PrinterConfig cfg, string recipeKey)
+        {
+            var parts = new List<string>();
+            for (int i = IngotPurityPolicy.OrderedTiers.Length - 1; i >= 0; i--)
+            {
+                string tierId = IngotPurityPolicy.OrderedTiers[i];
+                int count = cfg.GetIngotMix(recipeKey, tierId);
+                if (count > 0) parts.Add(PurityName(tierId) + "×" + count);
+            }
+            return string.Join("、", parts.ToArray());
+        }
+
         private static string PurityName(string purityId)
         {
-            IngotPurityHelper.IngotPurity info;
-            if (IngotPurityHelper.ingotPurities != null &&
-                IngotPurityHelper.ingotPurities.TryGetValue(purityId, out info) &&
-                !string.IsNullOrEmpty(info.PurityDisplay))
-            {
-                return info.PurityDisplay;
-            }
             switch (purityId)
             {
                 case IngotPurityPolicy.Perfect: return Loc.Get("printer_purity_perfect");

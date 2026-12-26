@@ -103,6 +103,12 @@ printer_fallback_downgrade_then_upgrade,Step down first then higher if needed
 printer_fallback_exact_only,Selected grade only
 printer_fallback_label,Fallback rule: {0}
 printer_fallback_upgrade_then_downgrade,Higher grades first then step down
+printer_mix_clear,Clear Per-Tier Split
+printer_mix_header,Per-Tier Batch Mix (e.g. 2 Perfect + 1 Very High)
+printer_mix_idle,"No per-tier split set; all ingots follow top default ({0}). Click + to split by purity tier."
+printer_mix_remainder,remaining {0} follow top default ({1})
+printer_mix_row,{0}: {1}
+printer_mix_summary,Allocated {0}/{1} per batch: {2}
 printer_purity_any,Any Purity
 printer_purity_fair,Fair
 printer_purity_header,Preferred Metal Ingot Purity

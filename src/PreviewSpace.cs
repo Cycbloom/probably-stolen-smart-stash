@@ -5,7 +5,7 @@ using System.Linq;
 namespace SmartStash
 {
     // Reservations never attach, detach, clone or modify a GameItem or a live inventory.
-    internal sealed class PreviewSpace : IBatchCheckSpace
+    internal sealed class PreviewSpace : IIngotPuritySpace
     {
         private sealed class Reservation
         {
@@ -19,6 +19,7 @@ namespace SmartStash
         private Dictionary<GameItem, int> sourceRemovals = new Dictionary<GameItem, int>();
         private Dictionary<string, int> stockAdds = new Dictionary<string, int>();
         private Dictionary<string, int> materialAdds = new Dictionary<string, int>();
+        private Dictionary<string, int> ingotAdds = new Dictionary<string, int>();
         internal PreviewSpace(RouteReport report) { this.report = report; }
         public int Existing(RouteTarget target, string id)
         {
@@ -34,6 +35,24 @@ namespace SmartStash
             return added + MachineAreas.CountMaterialUnits(grid, materialId, countedInUses, i =>
             { int removed; sourceRemovals.TryGetValue(i, out removed); return removed; });
         }
+        public IDictionary<string, int> ExistingIngots(RouteTarget target)
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var grid = target == null ? null : target.Native as GameInventory;
+            if (grid != null)
+            {
+                foreach (var kv in MachineAreas.CountIngotPurities(grid, i => { int r; sourceRemovals.TryGetValue(i, out r); return r; }))
+                    counts[kv.Key] = kv.Value;
+            }
+            string prefix = (target == null ? "" : target.Key) + "\n";
+            foreach (var kv in ingotAdds)
+            {
+                if (!kv.Key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                string purity = kv.Key.Substring(prefix.Length);
+                int cur; counts.TryGetValue(purity, out cur); counts[purity] = cur + kv.Value;
+            }
+            return counts;
+        }
         public bool CanFitBatch(RouteTarget target, IList<BatchPick> picks)
         {
             if (picks == null || picks.Count == 0) return true;
@@ -48,6 +67,7 @@ namespace SmartStash
             var savedSourceRemovals = new Dictionary<GameItem, int>(sourceRemovals);
             var savedStockAdds = new Dictionary<string, int>(stockAdds);
             var savedMaterialAdds = new Dictionary<string, int>(materialAdds);
+            var savedIngotAdds = new Dictionary<string, int>(ingotAdds);
             bool savedApprox = report.Approximate;
             try
             {
@@ -71,6 +91,7 @@ namespace SmartStash
                 sourceRemovals = savedSourceRemovals;
                 stockAdds = savedStockAdds;
                 materialAdds = savedMaterialAdds;
+                ingotAdds = savedIngotAdds;
                 report.Approximate = savedApprox;
             }
         }
@@ -84,6 +105,11 @@ namespace SmartStash
                 int matUnits = item.UsesRemaining > 0 ? item.UsesRemaining : item.IsCompacted ? amount * item.MaterialUnits : amount;
                 string mKey = target.Key + "\n" + matId;
                 int mCur; materialAdds.TryGetValue(mKey, out mCur); materialAdds[mKey] = mCur + matUnits;
+                if (matId == IngotPurityPolicy.MetalIngotId)
+                {
+                    string pKey = target.Key + "\n" + (item.IngotPurity ?? "");
+                    int pCur; ingotAdds.TryGetValue(pKey, out pCur); ingotAdds[pKey] = pCur + amount;
+                }
             }
             var native = ((NativeSource)item.Native).Item;
             int removed; sourceRemovals.TryGetValue(native, out removed); sourceRemovals[native] = removed + amount;

@@ -122,6 +122,7 @@ namespace SmartStash
                     RouteTarget bound = target;
                     target.PrinterPrepareItem = PrepareSingleItem;
                     target.PrinterExistingMaterial = (matId, uses) => CountMaterialUnits(bound.Native as GameInventory, matId, uses, null);
+                    target.PrinterExistingIngots = () => CountIngotPurities(bound.Native as GameInventory, null);
                     target.PrinterCanFitBatch = picks => new PreviewSpace(new RouteReport { Preview = true }).CanFitBatch(bound, picks);
                 }
             }
@@ -147,10 +148,10 @@ namespace SmartStash
             }
             if (g.IsTag("USE_COUNT_ITEM_TAG"))
                 item.UsesRemaining = System.Math.Max(0, g.ReadTagInt("CURRENT_USE_COUNT_INT"));
-            if (item.MaterialId == IngotPurityPolicy.MetalIngotId && g.IsTag(IngotPurityHelper.INGOT_PURITY_TAG))
+            if (item.MaterialId == IngotPurityPolicy.MetalIngotId && g.IsTag("INGOT_PURITY_TAG"))
             {
-                item.IngotPurity = IngotPurityHelper.GetPurity(g) ?? "";
-                ItemFeature feat = g.FindItemFeatureByID(IngotPurityHelper.INGOT_PURITY_TAG);
+                item.IngotPurity = g.GetTagReadonly("INGOT_PURITY_TAG").GetString() ?? "";
+                ItemFeature feat = g.FindItemFeatureByID("INGOT_PURITY_TAG");
                 item.IngotDiscovered = feat != null && feat.IsFeatureDiscovered();
             }
         }
@@ -181,6 +182,23 @@ namespace SmartStash
                 }
             }
             return total;
+        }
+        internal static Dictionary<string, int> CountIngotPurities(GameInventory grid, System.Func<GameItem, int> removedUnits)
+        {
+            var counts = new Dictionary<string, int>(System.StringComparer.Ordinal);
+            if (grid == null) return counts;
+            foreach (GameItem item in grid.childItems)
+            {
+                if (item == null || item.parentInventory != grid || item.identifier != IngotPurityPolicy.MetalIngotId) continue;
+                int removed = removedUnits == null ? 0 : removedUnits(item);
+                int liveUnits = System.Math.Max(0, item.unitCount - removed);
+                if (liveUnits <= 0) continue;
+                string purity = item.IsTag("INGOT_PURITY_TAG") ? (item.GetTagReadonly("INGOT_PURITY_TAG").GetString() ?? "") : "";
+                int cur;
+                counts.TryGetValue(purity, out cur);
+                counts[purity] = cur + liveUnits;
+            }
+            return counts;
         }
         internal static string Label(string role)
         {

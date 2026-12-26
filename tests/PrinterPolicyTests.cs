@@ -445,6 +445,239 @@ internal static class PrinterPolicyTests
             "PreviewSpace commits 1 complete atomic batch with High-purity ingot and leaves partial batch 2 untouched");
     }
 
+    private sealed class MixedSpace : IIngotPuritySpace
+    {
+        internal readonly Dictionary<string, int> Free = new Dictionary<string, int>();
+        internal readonly Dictionary<string, int> Stock = new Dictionary<string, int>();
+        internal readonly Dictionary<string, Dictionary<string, int>> Ingots = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+
+        public Placement Put(RouteItem item, RouteTarget target, int requested)
+        {
+            int room;
+            Free.TryGetValue(target.Key, out room);
+            int amount = Math.Min(room, requested);
+            if (amount <= 0) return new Placement { Reason = "无空间" };
+            Free[target.Key] = room - amount;
+
+            string matId = PrinterPlanner.ItemMaterialId(item);
+            string stockKey = target.Key + ":" + matId;
+            int cur;
+            Stock.TryGetValue(stockKey, out cur);
+            Stock[stockKey] = cur + amount;
+
+            if (matId == IngotPurityPolicy.MetalIngotId)
+            {
+                Dictionary<string, int> map;
+                if (!Ingots.TryGetValue(target.Key, out map))
+                    Ingots[target.Key] = map = new Dictionary<string, int>(StringComparer.Ordinal);
+                string purity = item.IngotPurity ?? "";
+                int pCur;
+                map.TryGetValue(purity, out pCur);
+                map[purity] = pCur + amount;
+            }
+            return new Placement { Amount = amount };
+        }
+
+        public int Existing(RouteTarget target, string id)
+        {
+            int count;
+            Stock.TryGetValue(target.Key + ":" + id, out count);
+            return count;
+        }
+
+        public int ExistingMaterial(RouteTarget target, string materialId, bool countedInUses)
+        {
+            return Existing(target, materialId);
+        }
+
+        public IDictionary<string, int> ExistingIngots(RouteTarget target)
+        {
+            Dictionary<string, int> map;
+            return Ingots.TryGetValue(target.Key, out map)
+                ? new Dictionary<string, int>(map, StringComparer.Ordinal)
+                : new Dictionary<string, int>(StringComparer.Ordinal);
+        }
+
+        public bool CanFitBatch(RouteTarget target, IList<BatchPick> picks)
+        {
+            int needed = 0;
+            for (int i = 0; i < picks.Count; i++) needed += picks[i].Count;
+            int room;
+            Free.TryGetValue(target.Key, out room);
+            return room >= needed;
+        }
+    }
+
+    private static void TestMixedPurityConfigAndRouting()
+    {
+        // 1. Config serialization, TrimIngotMix, and EffectiveIngotSlots.
+        var cfg = new PrinterConfig { RecipeMode = true, IngotPurity = IngotPurityPolicy.High, IngotFallback = IngotPurityPolicy.FallbackDowngradeThenUpgrade };
+        cfg.SetIngotMix("chip_frame", IngotPurityPolicy.Perfect, 2, 3);
+        cfg.SetIngotMix("chip_frame", IngotPurityPolicy.VeryHigh, 1, 3);
+        cfg.SetIngotMix("chip_frame", IngotPurityPolicy.High, 1, 3); // capped at room 0 -> stays 0
+        Check(cfg.TotalIngotMix("chip_frame") == 3 &&
+            cfg.GetIngotMix("chip_frame", IngotPurityPolicy.Perfect) == 2 &&
+            cfg.GetIngotMix("chip_frame", IngotPurityPolicy.VeryHigh) == 1 &&
+            cfg.GetIngotMix("chip_frame", IngotPurityPolicy.High) == 0,
+            "SetIngotMix enforces per-batch total cap without losing earlier tiers");
+
+        cfg.SetWeight("chip_frame", "scrap_metal", 0); // skip ingredient (weight 0) must persist too!
+        string serialized = cfg.Serialize();
+        PrinterConfig roundtrip = PrinterConfig.Parse(serialized);
+        Check(roundtrip.TotalIngotMix("chip_frame") == 3 &&
+            roundtrip.EffectiveWeight("chip_frame", "scrap_metal", 4) == 0 &&
+            roundtrip.GetIngotMix("chip_frame", IngotPurityPolicy.Perfect) == 2 &&
+            roundtrip.GetIngotMix("chip_frame", IngotPurityPolicy.VeryHigh) == 1,
+            "PrinterConfig serializes and restores mixed purity allocation accurately");
+
+        roundtrip.TrimIngotMix("chip_frame", 2);
+        Check(roundtrip.TotalIngotMix("chip_frame") == 2 &&
+            roundtrip.GetIngotMix("chip_frame", IngotPurityPolicy.Perfect) == 2 &&
+            roundtrip.GetIngotMix("chip_frame", IngotPurityPolicy.VeryHigh) == 0,
+            "TrimIngotMix drops lower tiers first when metal_ingot batch count shrinks");
+
+        // Partial allocation (2 Perfect out of 3 ingots -> remaining 1 fills with IngotPurity fallback High).
+        var partialCfg = new PrinterConfig { RecipeMode = true, IngotPurity = IngotPurityPolicy.High };
+        partialCfg.SetIngotMix("chip_frame", IngotPurityPolicy.Perfect, 2, 3);
+        List<string> partialSlots = partialCfg.EffectiveIngotSlots("chip_frame", 3);
+        Check(partialSlots != null && partialSlots.Count == 3 &&
+            partialSlots[0] == IngotPurityPolicy.Perfect &&
+            partialSlots[1] == IngotPurityPolicy.Perfect &&
+            partialSlots[2] == IngotPurityPolicy.High,
+            "unallocated remainder slots inherit base IngotPurity preference");
+
+        // 2. Exact mixed allocation: 2 Perfect + 1 Very High per batch (metal_ingot:3, scrap:2).
+        var frameRecipe = new[]
+        {
+            new PrinterIngredient { ItemId = "metal_ingot", BaseCount = 3 },
+            new PrinterIngredient { ItemId = "scrap_metal", BaseCount = 2 }
+        };
+        var mixCfg = new PrinterConfig
+        {
+            RecipeMode = true,
+            Batches = 0,
+            IngotFallback = IngotPurityPolicy.FallbackDowngradeThenUpgrade
+        };
+        mixCfg.SetIngotMix("test_chip", IngotPurityPolicy.Perfect, 2, 3);
+        mixCfg.SetIngotMix("test_chip", IngotPurityPolicy.VeryHigh, 1, 3);
+
+        var printer = PrinterTarget("printer", mixCfg, frameRecipe);
+        var chest = ChestTarget("chest");
+        var space = new MixedSpace { Free = { ["printer"] = 30, ["chest"] = 30 } };
+
+        var bag = new List<RouteItem>
+        {
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Fair),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.VeryHigh),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Perfect),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Perfect),
+            MatItem("scrap_metal", 2)
+        };
+        AreaPolicy.Sort(bag, new List<RouteTarget> { printer, chest }, space, new StockOptions()).ToList();
+        var tray = space.ExistingIngots(printer);
+        int trayPerfect, trayVeryHigh, trayFair;
+        tray.TryGetValue(IngotPurityPolicy.Perfect, out trayPerfect);
+        tray.TryGetValue(IngotPurityPolicy.VeryHigh, out trayVeryHigh);
+        tray.TryGetValue(IngotPurityPolicy.Fair, out trayFair);
+        Check(trayPerfect == 2 && trayVeryHigh == 1 && trayFair == 0 && bag[0].Remaining == 0,
+            "2 Perfect + 1 Very High mix puts exact requested purities into printer and routes Fair to chest");
+
+        // 3. Two-pass exact-then-fallback: 1 Perfect + 1 VeryHigh + 1 High needed; tray ALREADY has 1 Perfect; storage has {0 Perfect, 1 VeryHigh, 2 High}.
+        // With mix = 2 Perfect + 1 VeryHigh, existing 1 Perfect leaves missing {1 Perfect, 1 VeryHigh}; Exact pass reserves VeryHigh for VeryHigh slot, Fallback fills missing Perfect slot from High/VeryHigh cleanly!
+        var mixCfg3 = new PrinterConfig
+        {
+            RecipeMode = true,
+            Batches = 0,
+            IngotFallback = IngotPurityPolicy.FallbackDowngradeThenUpgrade
+        };
+        mixCfg3.SetIngotMix("test_chip", IngotPurityPolicy.Perfect, 2, 3);
+        mixCfg3.SetIngotMix("test_chip", IngotPurityPolicy.VeryHigh, 1, 3);
+        var printerPre = PrinterTarget("printer_pre", mixCfg3, frameRecipe);
+        var spacePre = new MixedSpace
+        {
+            Free = { ["printer_pre"] = 20 },
+            Stock = { ["printer_pre:metal_ingot"] = 1 },
+            Ingots = { ["printer_pre"] = new Dictionary<string, int>(StringComparer.Ordinal) { { IngotPurityPolicy.Perfect, 1 } } }
+        };
+        var bagPre = new List<RouteItem>
+        {
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Perfect),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.VeryHigh),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Fair),
+            MatItem("scrap_metal", 2)
+        };
+        AreaPolicy.Sort(bagPre, new List<RouteTarget> { printerPre }, spacePre, new StockOptions()).ToList();
+        var preTray = spacePre.ExistingIngots(printerPre);
+        int pPerf, pVHigh, pFair;
+        preTray.TryGetValue(IngotPurityPolicy.Perfect, out pPerf);
+        preTray.TryGetValue(IngotPurityPolicy.VeryHigh, out pVHigh);
+        preTray.TryGetValue(IngotPurityPolicy.Fair, out pFair);
+        Check(pPerf == 2 && pVHigh == 1 && pFair == 0 && bagPre[2].Remaining == 1,
+            "existing 1 Perfect ingot in tray leaves missing 1 Perfect + 1 VeryHigh added (ignoring unneeded Fair)");
+
+        // 4. exact_only mix blocks partial second batch cleanly.
+        var exactMixCfg = new PrinterConfig { RecipeMode = true, Batches = 0, IngotFallback = IngotPurityPolicy.FallbackExactOnly };
+        exactMixCfg.SetIngotMix("test_chip", IngotPurityPolicy.Perfect, 2, 3);
+        exactMixCfg.SetIngotMix("test_chip", IngotPurityPolicy.VeryHigh, 1, 3);
+        var printerExact = PrinterTarget("printer_exact", exactMixCfg, frameRecipe);
+        var spaceExact = new MixedSpace { Free = { ["printer_exact"] = 20 } };
+        var bagExact = new List<RouteItem>
+        {
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Perfect),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Perfect),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Perfect), // extra Perfect, no second VeryHigh for batch 2
+            MatItem("metal_ingot", 1, IngotPurityPolicy.VeryHigh),
+            MatItem("metal_ingot", 1, IngotPurityPolicy.Fair),
+            MatItem("scrap_metal", 6)
+        };
+        AreaPolicy.Sort(bagExact, new List<RouteTarget> { printerExact }, spaceExact, new StockOptions()).ToList();
+        Check(spaceExact.Existing(printerExact, "metal_ingot") == 3 &&
+            spaceExact.Existing(printerExact, "scrap_metal") == 2 &&
+            bagExact[2].Remaining == 1 && bagExact[4].Remaining == 1,
+            "exact_only mixed allocation completes 1 batch (2 Perfect + 1 VeryHigh) without starting incomplete batch 2");
+
+        // 5. Purity UI display uses SmartStash localization keys instead of hardcoded English strings.
+        Type uiType = typeof(PrinterConfig).Assembly.GetType("SmartStash.PrinterUI");
+        MethodInfo purityName = uiType.GetMethod("PurityName", BindingFlags.Static | BindingFlags.NonPublic);
+        Check((string)purityName.Invoke(null, new object[] { IngotPurityPolicy.Perfect }) == "printer_purity_perfect" &&
+            (string)purityName.Invoke(null, new object[] { IngotPurityPolicy.VeryHigh }) == "printer_purity_very_high" &&
+            (string)purityName.Invoke(null, new object[] { IngotPurityPolicy.High }) == "printer_purity_high" &&
+            (string)purityName.Invoke(null, new object[] { IngotPurityPolicy.Fair }) == "printer_purity_fair" &&
+            (string)purityName.Invoke(null, new object[] { IngotPurityPolicy.Low }) == "printer_purity_low" &&
+            (string)purityName.Invoke(null, new object[] { IngotPurityPolicy.VeryLow }) == "printer_purity_very_low" &&
+            (string)purityName.Invoke(null, new object[] { "" }) == "printer_purity_any",
+            "PrinterUI.PurityName resolves SmartStash localization keys for all purity tiers");
+    }
+
+    private static void TestNativeMixedIngotCountingAndPreview()
+    {
+        var grid = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
+        Field(grid, typeof(GameGridInventory), "items", new List<GameItem>());
+        Field(grid, typeof(GameGridInventory), "<inventoryShape>k__BackingField", new GridShapeBuilder(4, 2).SetDataFill(0).SetDataOutside(1).Build());
+
+        var existingPerf = (GameItem)FormatterServices.GetUninitializedObject(typeof(GameItemElement));
+        Field(existingPerf, typeof(GameItem), "<identifier>k__BackingField", "metal_ingot");
+        Field(existingPerf, typeof(GameItem), "<unitCount>k__BackingField", 1);
+        Field(existingPerf, typeof(GameItem), "<parentInventory>k__BackingField", grid);
+        var eState = new TagSystem();
+        eState.dict.Add("INGOT_PURITY_TAG", new TagState("INGOT_PURITY_TAG", "P") { valueEnabled = true }.SetString(IngotPurityPolicy.Perfect));
+        Field(existingPerf, typeof(GameItem), "<state>k__BackingField", eState);
+        Field(existingPerf, typeof(GameItem), "<modifiedState>k__BackingField", eState);
+        Field(grid, typeof(GameGridInventory), "items", new List<GameItem> { existingPerf });
+
+        var counts = MachineAreas.CountIngotPurities(grid, null);
+        int cPerf;
+        counts.TryGetValue(IngotPurityPolicy.Perfect, out cPerf);
+        Check(cPerf == 1, "CountIngotPurities reads purity tags directly on native grid items");
+
+        var preview = new PreviewSpace(new RouteReport { Preview = true });
+        var target = new RouteTarget { Key = "p:mixed", Native = grid };
+        var pCounts = preview.ExistingIngots(target);
+        int pBefore;
+        pCounts.TryGetValue(IngotPurityPolicy.Perfect, out pBefore);
+        Check(pBefore == 1, "PreviewSpace.ExistingIngots includes existing native grid ingots by purity");
+    }
+
     internal static int RunAll()
     {
         checks = 0;
@@ -454,6 +687,8 @@ internal static class PrinterPolicyTests
         TestIngotPuritySelectionInRouting();
         TestPrinterAndFurnaceCoexistence();
         TestNativePrinterDetectionAndAtomicPreview();
+        TestMixedPurityConfigAndRouting();
+        TestNativeMixedIngotCountingAndPreview();
         return checks;
     }
 }

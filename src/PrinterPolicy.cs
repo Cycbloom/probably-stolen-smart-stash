@@ -24,6 +24,11 @@ namespace SmartStash
         bool CanFitBatch(RouteTarget target, IList<BatchPick> picks);
     }
 
+    internal interface IIngotPuritySpace : IBatchCheckSpace
+    {
+        IDictionary<string, int> ExistingIngots(RouteTarget target);
+    }
+
     internal static class IngotPurityPolicy
     {
         internal const string MetalIngotId = "metal_ingot";
@@ -128,6 +133,7 @@ namespace SmartStash
         internal string IngotPurity = "";
         internal string IngotFallback = IngotPurityPolicy.FallbackDowngradeThenUpgrade;
         internal Dictionary<string, Dictionary<string, int>> Ratios = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+        internal Dictionary<string, Dictionary<string, int>> IngotMixes = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
 
         internal PrinterConfig Clone()
         {
@@ -140,7 +146,100 @@ namespace SmartStash
             };
             foreach (var recipe in Ratios)
                 copy.Ratios[recipe.Key] = new Dictionary<string, int>(recipe.Value, StringComparer.Ordinal);
+            foreach (var mix in IngotMixes)
+                copy.IngotMixes[mix.Key] = new Dictionary<string, int>(mix.Value, StringComparer.Ordinal);
             return copy;
+        }
+
+        internal int GetIngotMix(string recipeKey, string purityId)
+        {
+            Dictionary<string, int> mix;
+            int count;
+            if (string.IsNullOrEmpty(recipeKey) || IngotPurityPolicy.LevelOf(purityId) <= 0 ||
+                !IngotMixes.TryGetValue(recipeKey, out mix) || !mix.TryGetValue(purityId, out count))
+                return 0;
+            return ClampInt(count, 0, MaxWeight);
+        }
+
+        internal int TotalIngotMix(string recipeKey)
+        {
+            if (string.IsNullOrEmpty(recipeKey)) return 0;
+            int sum = 0;
+            for (int i = 0; i < IngotPurityPolicy.OrderedTiers.Length; i++)
+                sum += GetIngotMix(recipeKey, IngotPurityPolicy.OrderedTiers[i]);
+            return sum;
+        }
+
+        internal bool HasCustomMix(string recipeKey)
+        {
+            return TotalIngotMix(recipeKey) > 0;
+        }
+
+        internal bool HasAnyCustomMix()
+        {
+            foreach (var pair in IngotMixes)
+                if (TotalIngotMix(pair.Key) > 0) return true;
+            return false;
+        }
+
+        internal void SetIngotMix(string recipeKey, string purityId, int count, int maxTotal = MaxWeight)
+        {
+            if (string.IsNullOrEmpty(recipeKey) || IngotPurityPolicy.LevelOf(purityId) <= 0) return;
+            int cap = ClampInt(maxTotal, 0, MaxWeight);
+            int currentTier = GetIngotMix(recipeKey, purityId);
+            int otherTotal = Math.Max(0, TotalIngotMix(recipeKey) - currentTier);
+            int room = Math.Max(0, cap - otherTotal);
+            int next = ClampInt(count, 0, room);
+
+            Dictionary<string, int> mix;
+            if (!IngotMixes.TryGetValue(recipeKey, out mix))
+            {
+                if (next <= 0) return;
+                IngotMixes[recipeKey] = mix = new Dictionary<string, int>(StringComparer.Ordinal);
+            }
+            if (next <= 0) mix.Remove(purityId);
+            else mix[purityId] = next;
+            if (mix.Count == 0) IngotMixes.Remove(recipeKey);
+        }
+
+        internal void TrimIngotMix(string recipeKey, int maxTotal)
+        {
+            if (string.IsNullOrEmpty(recipeKey)) return;
+            int cap = ClampInt(maxTotal, 0, MaxWeight);
+            int total = TotalIngotMix(recipeKey);
+            if (total <= cap) return;
+            int excess = total - cap;
+            for (int i = 0; i < IngotPurityPolicy.OrderedTiers.Length && excess > 0; i++)
+            {
+                string tier = IngotPurityPolicy.OrderedTiers[i];
+                int cur = GetIngotMix(recipeKey, tier);
+                if (cur <= 0) continue;
+                int drop = Math.Min(cur, excess);
+                SetIngotMix(recipeKey, tier, cur - drop, cap + excess);
+                excess -= drop;
+            }
+        }
+
+        internal void ClearIngotMix(string recipeKey)
+        {
+            if (!string.IsNullOrEmpty(recipeKey)) IngotMixes.Remove(recipeKey);
+        }
+
+        internal List<string> EffectiveIngotSlots(string recipeKey, int ingotWeight)
+        {
+            if (ingotWeight <= 0 || !HasCustomMix(recipeKey)) return null;
+            var slots = new List<string>(ingotWeight);
+            for (int i = IngotPurityPolicy.OrderedTiers.Length - 1; i >= 0 && slots.Count < ingotWeight; i--)
+            {
+                string tier = IngotPurityPolicy.OrderedTiers[i];
+                int count = GetIngotMix(recipeKey, tier);
+                for (int k = 0; k < count && slots.Count < ingotWeight; k++)
+                    slots.Add(tier);
+            }
+            string remainderPurity = IngotPurityPolicy.NormalizePurity(IngotPurity);
+            while (slots.Count < ingotWeight)
+                slots.Add(remainderPurity);
+            return slots;
         }
 
         internal int EffectiveWeight(string recipeKey, string itemId, int baseCount)
@@ -187,15 +286,8 @@ namespace SmartStash
 
         internal string Serialize()
         {
-            var ratioTokens = new List<string>();
-            foreach (var pair in Ratios.OrderBy(p => p.Key, StringComparer.Ordinal))
-            {
-                if (pair.Value == null || pair.Value.Count == 0) continue;
-                var items = pair.Value.OrderBy(k => k.Key, StringComparer.Ordinal)
-                    .Select(k => Codec.Encode(k.Key) + ":" + ClampInt(k.Value, 0, MaxWeight).ToString(CultureInfo.InvariantCulture))
-                    .ToArray();
-                ratioTokens.Add(Codec.Encode(pair.Key) + "=" + string.Join(";", items));
-            }
+            var ratioTokens = EncodeNestedIntMap(Ratios, true);
+            var mixTokens = EncodeNestedIntMap(IngotMixes, false);
             return string.Join("~", new[]
             {
                 "v1",
@@ -203,8 +295,24 @@ namespace SmartStash
                 ClampInt(Batches, 0, MaxBatches).ToString(CultureInfo.InvariantCulture),
                 IngotPurityPolicy.NormalizePurity(IngotPurity),
                 IngotPurityPolicy.NormalizeFallback(IngotFallback),
-                string.Join(",", ratioTokens.ToArray())
+                string.Join(",", ratioTokens.ToArray()),
+                string.Join(",", mixTokens.ToArray())
             });
+        }
+
+        private static List<string> EncodeNestedIntMap(Dictionary<string, Dictionary<string, int>> map, bool includeZero)
+        {
+            var tokens = new List<string>();
+            foreach (var pair in map.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                if (pair.Value == null || pair.Value.Count == 0) continue;
+                var items = pair.Value.OrderBy(k => k.Key, StringComparer.Ordinal)
+                    .Where(k => includeZero || k.Value > 0)
+                    .Select(k => Codec.Encode(k.Key) + ":" + ClampInt(k.Value, 0, MaxWeight).ToString(CultureInfo.InvariantCulture))
+                    .ToArray();
+                if (items.Length > 0) tokens.Add(Codec.Encode(pair.Key) + "|" + string.Join(";", items));
+            }
+            return tokens;
         }
 
         internal static PrinterConfig Parse(string raw)
@@ -212,7 +320,7 @@ namespace SmartStash
             var config = new PrinterConfig();
             if (string.IsNullOrEmpty(raw)) return config;
             string[] parts = raw.Split('~');
-            if (parts.Length != 6 || parts[0] != "v1") return config;
+            if ((parts.Length != 6 && parts.Length != 7) || parts[0] != "v1") return config;
             try
             {
                 config.RecipeMode = parts[1] != "0";
@@ -222,34 +330,48 @@ namespace SmartStash
                 config.IngotPurity = IngotPurityPolicy.NormalizePurity(parts[3]);
                 config.IngotFallback = IngotPurityPolicy.NormalizeFallback(parts[4]);
 
-                if (!string.IsNullOrEmpty(parts[5]))
-                {
-                    foreach (string entry in parts[5].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
-                    {
-                        int eq = entry.IndexOf('=');
-                        if (eq <= 0) continue;
-                        string rKey = Codec.Decode(entry.Substring(0, eq));
-                        string body = entry.Substring(eq + 1);
-                        var dict = new Dictionary<string, int>(StringComparer.Ordinal);
-                        foreach (string itemTok in body.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
-                        {
-                            int colon = itemTok.IndexOf(':');
-                            if (colon <= 0) continue;
-                            string itemId = Codec.Decode(itemTok.Substring(0, colon));
-                            int w;
-                            if (!string.IsNullOrEmpty(itemId) &&
-                                int.TryParse(itemTok.Substring(colon + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out w))
-                                dict[itemId] = ClampInt(w, 0, MaxWeight);
-                        }
-                        if (dict.Count > 0) config.Ratios[rKey] = dict;
-                    }
-                }
+                ParseNestedIntMap(parts[5], config.Ratios, id => !string.IsNullOrEmpty(id));
+                if (parts.Length >= 7)
+                    ParseNestedIntMap(parts[6], config.IngotMixes, id => IngotPurityPolicy.LevelOf(id) > 0);
             }
             catch (FormatException)
             {
                 return new PrinterConfig();
             }
             return config;
+        }
+
+        private static void ParseNestedIntMap(string raw, Dictionary<string, Dictionary<string, int>> dest, Func<string, bool> validKey)
+        {
+            if (string.IsNullOrEmpty(raw)) return;
+            foreach (string entry in raw.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int sep = entry.IndexOf('|');
+                if (sep <= 0)
+                {
+                    int colonLimit = entry.IndexOf(':');
+                    if (colonLimit <= 0) continue;
+                    for (int k = 4; k < colonLimit; k += 4)
+                    {
+                        if (entry[k] == '=') { sep = k; break; }
+                    }
+                }
+                if (sep <= 0) continue;
+                string rKey = Codec.Decode(entry.Substring(0, sep));
+                string body = entry.Substring(sep + 1);
+                var dict = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (string itemTok in body.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int colon = itemTok.IndexOf(':');
+                    if (colon <= 0) continue;
+                    string itemId = Codec.Decode(itemTok.Substring(0, colon));
+                    int w;
+                    if (validKey(itemId) &&
+                        int.TryParse(itemTok.Substring(colon + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out w))
+                        dict[itemId] = ClampInt(w, 0, MaxWeight);
+                }
+                if (dict.Count > 0) dest[rKey] = dict;
+            }
         }
 
         internal static int ClampInt(int value, int min, int max)
@@ -269,6 +391,7 @@ namespace SmartStash
             internal PrinterIngredient Source;
             internal int Weight;
             internal int Existing;
+            internal List<string> IngotSlots;
             internal List<CandidateEntry> Candidates = new List<CandidateEntry>();
         }
 
@@ -282,7 +405,9 @@ namespace SmartStash
         internal static bool HasPolicy(RouteTarget target)
         {
             if (target == null || !target.Printer || target.PrinterSpec == null) return false;
-            return target.PrinterSpec.RecipeMode || !string.IsNullOrEmpty(IngotPurityPolicy.NormalizePurity(target.PrinterSpec.IngotPurity));
+            return target.PrinterSpec.RecipeMode ||
+                !string.IsNullOrEmpty(IngotPurityPolicy.NormalizePurity(target.PrinterSpec.IngotPurity)) ||
+                target.PrinterSpec.HasAnyCustomMix();
         }
 
         internal static string ItemMaterialId(RouteItem item)
@@ -306,6 +431,22 @@ namespace SmartStash
             if (matSpace != null) return matSpace.ExistingMaterial(target, ing.ItemId, ing.CountedInUses);
             if (target.PrinterExistingMaterial != null) return target.PrinterExistingMaterial(ing.ItemId, ing.CountedInUses);
             return space == null ? 0 : space.Existing(target, ing.ItemId);
+        }
+
+        private static Dictionary<string, int> ReadExistingIngots(IRouteSpace space, RouteTarget target)
+        {
+            var puritySpace = space as IIngotPuritySpace;
+            if (puritySpace != null)
+            {
+                IDictionary<string, int> map = puritySpace.ExistingIngots(target);
+                return map == null ? new Dictionary<string, int>(StringComparer.Ordinal) : new Dictionary<string, int>(map, StringComparer.Ordinal);
+            }
+            if (target != null && target.PrinterExistingIngots != null)
+            {
+                Dictionary<string, int> map = target.PrinterExistingIngots();
+                return map ?? new Dictionary<string, int>(StringComparer.Ordinal);
+            }
+            return null;
         }
 
         private static bool TryCheckBatchFit(IRouteSpace space, RouteTarget target, IList<BatchPick> picks)
@@ -439,11 +580,15 @@ namespace SmartStash
                 PrinterIngredient ing = recipe[i];
                 int weight = spec.EffectiveWeight(target.PrinterRecipeKey, ing.ItemId, ing.BaseCount);
                 if (weight <= 0) continue;
+                List<string> ingotSlots = ing.ItemId == IngotPurityPolicy.MetalIngotId
+                    ? spec.EffectiveIngotSlots(target.PrinterRecipeKey, weight)
+                    : null;
                 var entry = new ActiveIngredient
                 {
                     Source = ing,
                     Weight = weight,
-                    Existing = ExistingUnits(space, target, ing)
+                    Existing = ExistingUnits(space, target, ing),
+                    IngotSlots = ingotSlots
                 };
                 active.Add(entry);
                 activeById[ing.ItemId] = entry;
@@ -467,13 +612,34 @@ namespace SmartStash
                 }
                 if (matId == IngotPurityPolicy.MetalIngotId)
                 {
-                    int rank = IngotPurityPolicy.Rank(entry.Item.IngotPurity, spec.IngotPurity, spec.IngotFallback);
-                    if (rank < 0)
+                    if (bucket.IngotSlots != null)
                     {
-                        yield return new Receipt { Item = entry.Item, Target = target, Reason = ReasonPurity };
-                        continue;
+                        bool anyEligible = false;
+                        for (int s = 0; s < bucket.IngotSlots.Count; s++)
+                        {
+                            if (IngotPurityPolicy.Rank(entry.Item.IngotPurity, bucket.IngotSlots[s], spec.IngotFallback) >= 0)
+                            {
+                                anyEligible = true;
+                                break;
+                            }
+                        }
+                        if (!anyEligible)
+                        {
+                            yield return new Receipt { Item = entry.Item, Target = target, Reason = ReasonPurity };
+                            continue;
+                        }
+                        entry.Rank = -IngotPurityPolicy.LevelOf(entry.Item.IngotPurity);
                     }
-                    entry.Rank = rank;
+                    else
+                    {
+                        int rank = IngotPurityPolicy.Rank(entry.Item.IngotPurity, spec.IngotPurity, spec.IngotFallback);
+                        if (rank < 0)
+                        {
+                            yield return new Receipt { Item = entry.Item, Target = target, Reason = ReasonPurity };
+                            continue;
+                        }
+                        entry.Rank = rank;
+                    }
                 }
                 bucket.Candidates.Add(entry);
             }
@@ -493,6 +659,10 @@ namespace SmartStash
                     return compact != 0 ? compact : a.Order.CompareTo(b.Order);
                 });
             }
+
+            Dictionary<string, int> liveIngotCounts = ReadExistingIngots(space, target);
+            bool hasIngotQuery = liveIngotCounts != null;
+            if (liveIngotCounts == null) liveIngotCounts = new Dictionary<string, int>(StringComparer.Ordinal);
 
             int maxBatches = spec.Batches;
             if (maxBatches <= 0)
@@ -522,31 +692,38 @@ namespace SmartStash
                     if (missing == 0) continue;
 
                     int gathered = 0;
-                    foreach (CandidateEntry c in bucket.Candidates)
+                    if (bucket.IngotSlots != null)
                     {
-                        if (c.Item.Remaining <= 0 || gathered >= missing) continue;
-                        if (bucket.Source.CountedInUses)
+                        gathered = PickMixedIngots(bucket, spec, liveIngotCounts, batch, missing, picks);
+                    }
+                    else
+                    {
+                        foreach (CandidateEntry c in bucket.Candidates)
                         {
-                            int addUses = Math.Max(1, c.Item.UsesRemaining);
-                            picks.Add(new BatchPick { Item = c.Item, Count = 1 });
-                            gathered += addUses;
-                        }
-                        else if (c.Item.IsCompacted)
-                        {
-                            int unitVal = c.Item.MaterialUnits;
-                            if (unitVal > 0 && gathered + unitVal <= missing)
+                            if (c.Item.Remaining <= 0 || gathered >= missing) continue;
+                            if (bucket.Source.CountedInUses)
                             {
+                                int addUses = Math.Max(1, c.Item.UsesRemaining);
                                 picks.Add(new BatchPick { Item = c.Item, Count = 1 });
-                                gathered += unitVal;
+                                gathered += addUses;
                             }
-                        }
-                        else
-                        {
-                            int take = Math.Min(c.Item.Remaining, missing - gathered);
-                            if (take > 0)
+                            else if (c.Item.IsCompacted)
                             {
-                                picks.Add(new BatchPick { Item = c.Item, Count = take });
-                                gathered += take;
+                                int unitVal = c.Item.MaterialUnits;
+                                if (unitVal > 0 && gathered + unitVal <= missing)
+                                {
+                                    picks.Add(new BatchPick { Item = c.Item, Count = 1 });
+                                    gathered += unitVal;
+                                }
+                            }
+                            else
+                            {
+                                int take = Math.Min(c.Item.Remaining, missing - gathered);
+                                if (take > 0)
+                                {
+                                    picks.Add(new BatchPick { Item = c.Item, Count = take });
+                                    gathered += take;
+                                }
                             }
                         }
                     }
@@ -573,6 +750,13 @@ namespace SmartStash
                         int moved = Math.Max(0, Math.Min(remainingToMove, p.Amount));
                         pick.Item.Remaining -= moved;
                         remainingToMove -= moved;
+                        if (moved > 0 && !hasIngotQuery && ItemMaterialId(pick.Item) == IngotPurityPolicy.MetalIngotId)
+                        {
+                            string pKey = pick.Item.IngotPurity ?? "";
+                            int cur;
+                            liveIngotCounts.TryGetValue(pKey, out cur);
+                            liveIngotCounts[pKey] = cur + moved;
+                        }
                         yield return new Receipt { Item = pick.Item, Target = target, Moved = moved, Reason = moved > 0 ? "reason_placed" : p.Reason };
                         if (moved == 0) { batchFailed = true; break; }
                     }
@@ -581,6 +765,8 @@ namespace SmartStash
 
                 foreach (ActiveIngredient bucket in active)
                     bucket.Existing = ExistingUnits(space, target, bucket.Source);
+                if (hasIngotQuery)
+                    liveIngotCounts = ReadExistingIngots(space, target) ?? new Dictionary<string, int>(StringComparer.Ordinal);
 
                 if (batchFailed) break;
             }
@@ -593,6 +779,119 @@ namespace SmartStash
                         yield return new Receipt { Item = c.Item, Target = target, Reason = ReasonRatio };
                 }
             }
+        }
+
+        private static int PickMixedIngots(
+            ActiveIngredient bucket,
+            PrinterConfig spec,
+            Dictionary<string, int> existingIngots,
+            int batch,
+            int missing,
+            List<BatchPick> picks)
+        {
+            var desiredCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < bucket.IngotSlots.Count; i++)
+            {
+                string slot = bucket.IngotSlots[i];
+                if (string.IsNullOrEmpty(slot)) continue;
+                int cur;
+                desiredCounts.TryGetValue(slot, out cur);
+                desiredCounts[slot] = cur + batch;
+            }
+
+            var neededSlots = new List<string>(missing);
+            for (int i = IngotPurityPolicy.OrderedTiers.Length - 1; i >= 0 && neededSlots.Count < missing; i--)
+            {
+                string tier = IngotPurityPolicy.OrderedTiers[i];
+                int want;
+                if (!desiredCounts.TryGetValue(tier, out want) || want <= 0) continue;
+                int have = 0;
+                if (existingIngots != null) existingIngots.TryGetValue(tier, out have);
+                int unmet = Math.Max(0, want - have);
+                for (int k = 0; k < unmet && neededSlots.Count < missing; k++)
+                    neededSlots.Add(tier);
+            }
+            string fallbackTier = IngotPurityPolicy.NormalizePurity(spec.IngotPurity);
+            while (neededSlots.Count < missing)
+                neededSlots.Add(fallbackTier);
+
+            var plannedUse = new Dictionary<CandidateEntry, int>();
+            var chosen = new CandidateEntry[neededSlots.Count];
+
+            for (int s = 0; s < neededSlots.Count; s++)
+            {
+                CandidateEntry match = FindBestMixedCandidate(bucket.Candidates, plannedUse, neededSlots[s], spec.IngotFallback, true);
+                if (match != null)
+                {
+                    chosen[s] = match;
+                    int u;
+                    plannedUse.TryGetValue(match, out u);
+                    plannedUse[match] = u + 1;
+                }
+            }
+
+            for (int s = 0; s < neededSlots.Count; s++)
+            {
+                if (chosen[s] != null) continue;
+                CandidateEntry match = FindBestMixedCandidate(bucket.Candidates, plannedUse, neededSlots[s], spec.IngotFallback, false);
+                if (match != null)
+                {
+                    chosen[s] = match;
+                    int u;
+                    plannedUse.TryGetValue(match, out u);
+                    plannedUse[match] = u + 1;
+                }
+            }
+
+            int gathered = 0;
+            var countsByItem = new Dictionary<CandidateEntry, int>();
+            var orderedItems = new List<CandidateEntry>();
+            for (int s = 0; s < chosen.Length; s++)
+            {
+                CandidateEntry c = chosen[s];
+                if (c == null) continue;
+                if (!countsByItem.ContainsKey(c)) orderedItems.Add(c);
+                int cur;
+                countsByItem.TryGetValue(c, out cur);
+                countsByItem[c] = cur + 1;
+                gathered++;
+            }
+            for (int i = 0; i < orderedItems.Count; i++)
+                picks.Add(new BatchPick { Item = orderedItems[i].Item, Count = countsByItem[orderedItems[i]] });
+
+            return gathered;
+        }
+
+        private static CandidateEntry FindBestMixedCandidate(
+            List<CandidateEntry> candidates,
+            Dictionary<CandidateEntry, int> plannedUse,
+            string desiredPurity,
+            string fallbackMode,
+            bool exactOnlyPass)
+        {
+            CandidateEntry best = null;
+            int bestRank = int.MaxValue;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                CandidateEntry c = candidates[i];
+                int used;
+                plannedUse.TryGetValue(c, out used);
+                if (c.Item.Remaining - used <= 0 || c.Item.IsCompacted) continue;
+
+                int rank = IngotPurityPolicy.Rank(c.Item.IngotPurity, desiredPurity, fallbackMode);
+                if (rank < 0) continue;
+                if (exactOnlyPass && rank != 0) continue;
+
+                if (best == null ||
+                    rank < bestRank ||
+                    (rank == bestRank && c.Item.IngotDiscovered && !best.Item.IngotDiscovered) ||
+                    (rank == bestRank && c.Item.IngotDiscovered == best.Item.IngotDiscovered && c.Order < best.Order))
+                {
+                    best = c;
+                    bestRank = rank;
+                }
+            }
+            return best;
         }
 
         private static IEnumerable<Receipt> RunLegacyWithPurity(
