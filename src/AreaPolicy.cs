@@ -74,8 +74,7 @@ namespace SmartStash
             }
             // Native processing inputs have priority over vending and ordinary storage.
             var processing = areas.Where(a => a.ProcessingInput && !a.Vending && a.Cold == ColdZone.None).ToList();
-            foreach (var item in FurnaceFlux.OrderForProcessing(items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)), processing.Any(a => a.Furnace)))
-                foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, processing, space), space, options, false)) yield return receipt;
+            foreach (var receipt in PrinterPlanner.SortProcessing(items, processing, space, options)) yield return receipt;
             if (options.Enabled)
                 foreach (var receipt in Routing.Run(items.Where(i => !i.ColdReady).ToList(), areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
             var stores = areas.Where(a => !a.Vending && !a.ProcessingInput && a.Cold == ColdZone.None).ToList();

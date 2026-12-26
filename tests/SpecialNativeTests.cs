@@ -31,6 +31,7 @@ internal static class SpecialNativeTests
     {
         SupplyCrates();
         checks += FurnaceFluxTests.RunAll();
+        checks += PrinterPolicyTests.RunAll();
         var drink = Item("juice", "BREVAGE");
         Check(Fridge.Bonus(drink, ColdZone.Chill) == 20 && Fridge.Bonus(drink, ColdZone.Freeze) == 20, "native cycle chills beverage in either zone without extra freezer bonus");
         Check(!Fridge.Ready(drink, ColdZone.Chill), "eligibility alone is not finished processing");

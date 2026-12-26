@@ -112,6 +112,7 @@ namespace SmartStash
                 while (p != null && depth++ < 64) { parents.Add(p); p = p.parentInventory == null ? null : p.parentInventory.GetParentItem(); }
             }
             foreach (RouteTarget target in targets) target.Furnace = MachineAreas.FurnaceInput(target.Native as GameInventory);
+            MachineAreas.ConfigureTargets(targets);
             List<string> protectedIds = Storage.ProtectedIds();
             var seen = new HashSet<GameItem>();
             foreach (var source in sources)

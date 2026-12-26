@@ -87,6 +87,31 @@ pick_include,＋ 再指定几种物品放这里
 pick_item,左键选择「{0}」 · 右键结束
 pick_protect,＋ 点选随身物品
 pick_stop,停止点选
+printer_batches_auto,目标份数：自动配平
+printer_batches_help,0 = 仅按现有材料与空间自动配平完整份数；1–20 = 最多按对应份数补入材料，多余部分流向普通仓库。
+printer_batches_value,目标份数：{0} 份
+printer_chip_active,当前芯片：{0}（{1}）
+printer_chip_none,当前未插入配方芯片（开启按配方补料时将暂不向打印机放料）
+printer_fallback_downgrade_only,只向下顺延（不用更高品质）
+printer_fallback_downgrade_then_upgrade,退而求其次（先低后高）
+printer_fallback_exact_only,严格仅用所选品质
+printer_fallback_label,缺货策略：{0}
+printer_fallback_upgrade_then_downgrade,先高后低（先更高级再降档）
+printer_purity_any,不限品质
+printer_purity_fair,普通纯度
+printer_purity_header,金属锭品质优先
+printer_purity_high,高纯度
+printer_purity_low,低纯度
+printer_purity_perfect,完美纯度
+printer_purity_very_high,极高纯度
+printer_purity_very_low,极低纯度
+printer_ratio_reset,恢复当前配方默认比例
+printer_ratio_row,{0}（默认 {1}）→ {2}
+printer_ratios_header,配方比例微调（每份所需数量，0 = 跳过该项）
+printer_recipe_mode,按当前芯片配方比例补料
+printer_recipe_mode_help,开启后仅按芯片配方及下方设定比例补料；关闭则恢复全部材料自动补料。
+printer_saved,已保存 · 3D 打印机设置
+printer_title,3D 打印机 · 配方比例与金属锭品质
 processing_default,按游戏规则自动补料
 processing_help,先尝试这里，放不下或游戏不接收时，再去售货机和普通储藏区。默认按游戏规则接收原料，无需再选类别。
 processing_purpose,加工优先 · {0}
@@ -114,6 +139,7 @@ reason_excluded,本位置排除
 reason_furnace_flux,熔炉已有高级助熔剂，无需再放助熔剂
 reason_in_fridge,已在对应冰箱分区
 reason_in_storage,已在对应储藏区
+reason_ingot_purity,金属锭纯度不符合打印机设置
 reason_keep_cold,已加工，留在冰箱保冷
 reason_mismatch,接收条件不符
 reason_native_rejection,空间不足、形状放不下或原生条件拒收
@@ -123,6 +149,8 @@ reason_not_sellable,无法出售
 reason_permission,此位置未允许拿出或放入
 reason_pinned,物品已固定
 reason_placed,接收
+reason_printer_no_chip,打印机未插入配方芯片
+reason_printer_ratio,超出配方需求比例或非本配方所需材料
 reason_protected,全局保护清单
 reason_quantity,来源数量已变化
 reason_refill_estimate,此位置本轮取货后的格子与堆叠变化无法精确预演，补入数量以实际执行为准

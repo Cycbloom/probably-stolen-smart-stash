@@ -33,6 +33,12 @@ namespace SmartStash
         internal object OutputMachine;
         internal double Multiplier;
         internal bool Sellable;
+        internal string MaterialId = "";
+        internal int MaterialUnits = 1;
+        internal bool IsCompacted;
+        internal int UsesRemaining;
+        internal string IngotPurity = "";
+        internal bool IngotDiscovered;
         internal object Native;
     }
     internal sealed class RouteTarget
@@ -44,6 +50,13 @@ namespace SmartStash
         internal ColdZone Cold;
         internal bool ProcessingInput;
         internal bool Furnace;
+        internal bool Printer;
+        internal string PrinterRecipeKey = "";
+        internal PrinterConfig PrinterSpec;
+        internal List<PrinterIngredient> PrinterRecipe;
+        internal Action<RouteItem> PrinterPrepareItem;
+        internal Func<string, bool, int> PrinterExistingMaterial;
+        internal Func<IList<BatchPick>, bool> PrinterCanFitBatch;
         internal object InputMachine;
         internal object Native;
     }

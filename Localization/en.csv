@@ -87,6 +87,31 @@ pick_include,＋ Pick Items to Accept
 pick_item,Left-click to pick “{0}” · Right-click to finish
 pick_protect,＋ Pick Items to Protect
 pick_stop,Stop Picking
+printer_batches_auto,Target batches: Auto-balance
+printer_batches_help,0 = balance complete batches from available stock and tray space; 1-20 = cap each ingredient at N batches and send excess to storage.
+printer_batches_value,Target batches: {0}
+printer_chip_active,Active chip: {0} ({1})
+printer_chip_none,No recipe chip installed (recipe refill holds materials until a chip is inserted)
+printer_fallback_downgrade_only,Lower grades only (never consume higher purity)
+printer_fallback_downgrade_then_upgrade,Step down first then higher if needed
+printer_fallback_exact_only,Selected grade only
+printer_fallback_label,Fallback rule: {0}
+printer_fallback_upgrade_then_downgrade,Higher grades first then step down
+printer_purity_any,Any Purity
+printer_purity_fair,Fair
+printer_purity_header,Preferred Metal Ingot Purity
+printer_purity_high,High
+printer_purity_low,Low
+printer_purity_perfect,Perfect
+printer_purity_very_high,Very High
+printer_purity_very_low,Very Low
+printer_ratio_reset,Reset to Recipe Defaults
+printer_ratio_row,{0} (default {1}) -> {2}
+printer_ratios_header,Per-Batch Ratio (0 = skip ingredient)
+printer_recipe_mode,Refill by Installed Chip Ratio
+printer_recipe_mode_help,When enabled refills only active chip ingredients in ratio; disable for unrestricted automatic input.
+printer_saved,Saved · 3D Printer settings
+printer_title,3D Printer · Recipe Ratio & Ingot Purity
 processing_default,Use the game's rules to refill inputs
 processing_help,Sorting tries this area before vending and ordinary storage. It uses the game's acceptance rules by default.
 processing_purpose,Processing first · {0}
@@ -114,6 +139,7 @@ reason_excluded,Excluded here
 reason_furnace_flux,Furnace already has an advanced flux agent
 reason_in_fridge,Already in the correct fridge compartment
 reason_in_storage,Already in suitable storage
+reason_ingot_purity,Ingot purity does not match printer setting
 reason_keep_cold,Finished stock stays cold
 reason_mismatch,Does not match destination rules
 reason_native_rejection,"No room, poor fit or rejected by the game"
@@ -123,6 +149,8 @@ reason_not_sellable,Cannot be sold
 reason_permission,Put In or Take Out is disabled
 reason_pinned,Item is pinned
 reason_placed,Stored
+reason_printer_no_chip,Printer has no recipe chip installed
+reason_printer_ratio,Exceeds recipe ratio or not needed by chip
 reason_protected,Item is protected
 reason_quantity,Source quantity changed
 reason_refill_estimate,Space freed by outgoing items cannot be predicted exactly. Actual refill amounts may vary.

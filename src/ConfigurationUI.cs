@@ -159,9 +159,13 @@ namespace SmartStash
             if (zone != ColdZone.None) FridgeOptions(b, zone);
             if (processing)
             {
-                b.AddHeader(Loc.Get("processing_title"));
-                b.AddLabel(Loc.Get("processing_help"));
-                b.AddLabel(Loc.Get("processing_sources")); b.Last.SetTextColor(Muted);
+                if (!smoke && MachineAreas.PrinterInput(entry.Grid)) PrinterUI.Options(b, entry, status, Render);
+                else
+                {
+                    b.AddHeader(Loc.Get("processing_title"));
+                    b.AddLabel(Loc.Get("processing_help"));
+                    b.AddLabel(Loc.Get("processing_sources")); b.Last.SetTextColor(Muted);
+                }
             }
             if (special)
             {

@@ -5,7 +5,7 @@ using System.Linq;
 namespace SmartStash
 {
     // Reservations never attach, detach, clone or modify a GameItem or a live inventory.
-    internal sealed class PreviewSpace : IRouteSpace
+    internal sealed class PreviewSpace : IBatchCheckSpace
     {
         private sealed class Reservation
         {
@@ -14,10 +14,11 @@ namespace SmartStash
             internal int Units, Limit;
         }
         private readonly RouteReport report;
-        private readonly Dictionary<GameInventory, List<Reservation>> reservations = new Dictionary<GameInventory, List<Reservation>>();
-        private readonly Dictionary<GameItem, int> stackAdds = new Dictionary<GameItem, int>();
-        private readonly Dictionary<GameItem, int> sourceRemovals = new Dictionary<GameItem, int>();
-        private readonly Dictionary<string, int> stockAdds = new Dictionary<string, int>();
+        private Dictionary<GameInventory, List<Reservation>> reservations = new Dictionary<GameInventory, List<Reservation>>();
+        private Dictionary<GameItem, int> stackAdds = new Dictionary<GameItem, int>();
+        private Dictionary<GameItem, int> sourceRemovals = new Dictionary<GameItem, int>();
+        private Dictionary<string, int> stockAdds = new Dictionary<string, int>();
+        private Dictionary<string, int> materialAdds = new Dictionary<string, int>();
         internal PreviewSpace(RouteReport report) { this.report = report; }
         public int Existing(RouteTarget target, string id)
         {
@@ -26,10 +27,64 @@ namespace SmartStash
             return added + grid.childItems.Where(i => i != null && i.parentInventory == grid && i.identifier == id).Sum(i =>
             { int removed; sourceRemovals.TryGetValue(i, out removed); return Math.Max(0, i.unitCount - removed); });
         }
+        public int ExistingMaterial(RouteTarget target, string materialId, bool countedInUses)
+        {
+            var grid = (GameInventory)target.Native;
+            int added; materialAdds.TryGetValue(target.Key + "\n" + materialId, out added);
+            return added + MachineAreas.CountMaterialUnits(grid, materialId, countedInUses, i =>
+            { int removed; sourceRemovals.TryGetValue(i, out removed); return removed; });
+        }
+        public bool CanFitBatch(RouteTarget target, IList<BatchPick> picks)
+        {
+            if (picks == null || picks.Count == 0) return true;
+            var grid = target == null ? null : target.Native as GameInventory;
+            if (grid == null) return false;
+            List<Reservation> prevList;
+            bool hadList = reservations.TryGetValue(grid, out prevList);
+            List<Reservation> savedList = hadList
+                ? prevList.Select(r => new Reservation { Template = r.Template, Shape = r.Shape.Clone(), Units = r.Units, Limit = r.Limit }).ToList()
+                : null;
+            var savedStackAdds = new Dictionary<GameItem, int>(stackAdds);
+            var savedSourceRemovals = new Dictionary<GameItem, int>(sourceRemovals);
+            var savedStockAdds = new Dictionary<string, int>(stockAdds);
+            var savedMaterialAdds = new Dictionary<string, int>(materialAdds);
+            bool savedApprox = report.Approximate;
+            try
+            {
+                for (int i = 0; i < picks.Count; i++)
+                {
+                    int left = picks[i].Count;
+                    while (left > 0)
+                    {
+                        Placement p = Put(picks[i].Item, target, left);
+                        if (p.Amount <= 0) return false;
+                        left -= p.Amount;
+                    }
+                }
+                return true;
+            }
+            finally
+            {
+                if (hadList) reservations[grid] = savedList;
+                else reservations.Remove(grid);
+                stackAdds = savedStackAdds;
+                sourceRemovals = savedSourceRemovals;
+                stockAdds = savedStockAdds;
+                materialAdds = savedMaterialAdds;
+                report.Approximate = savedApprox;
+            }
+        }
         private Placement Accepted(RouteItem item, RouteTarget target, int amount)
         {
             string key = target.Key + "\n" + item.Facts.Id;
             int current; stockAdds.TryGetValue(key, out current); stockAdds[key] = current + amount;
+            string matId = PrinterPlanner.ItemMaterialId(item);
+            if (!string.IsNullOrEmpty(matId))
+            {
+                int matUnits = item.UsesRemaining > 0 ? item.UsesRemaining : item.IsCompacted ? amount * item.MaterialUnits : amount;
+                string mKey = target.Key + "\n" + matId;
+                int mCur; materialAdds.TryGetValue(mKey, out mCur); materialAdds[mKey] = mCur + matUnits;
+            }
             var native = ((NativeSource)item.Native).Item;
             int removed; sourceRemovals.TryGetValue(native, out removed); sourceRemovals[native] = removed + amount;
             return new Placement { Amount = amount };
