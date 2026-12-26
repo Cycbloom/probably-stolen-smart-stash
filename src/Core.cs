@@ -20,7 +20,7 @@ namespace SmartStash
             driver = new GameObject("SmartStash.Driver");
             UnityEngine.Object.DontDestroyOnLoad(driver);
             driver.AddComponent<Driver>();
-            Log("Smart Stash enabled.");
+            Log("Smart Stash & Stock enabled.");
         }
         public void OnDisable()
         {
@@ -49,8 +49,19 @@ namespace SmartStash
 #endif
                 Editor.Tick();
                 Runner.Tick();
-                if (KeyBindHelper.SuppressHotkeys || StoreUIManager.IsAnyTyping() || Editor.Picking) return;
-                if (Settings.ConfigKey != KeyCode.None && Input.GetKeyDown(Settings.ConfigKey))
+                bool blocked = KeyBindHelper.SuppressHotkeys || StoreUIManager.IsAnyTyping() || Editor.Picking ||
+                    (GameOptionUIManager.Instance != null && GameOptionUIManager.Instance.IsOpen);
+                if (blocked)
+                {
+                    CounterStocking.Tick(false, true, Time.unscaledTime);
+                    return;
+                }
+                KeyCode configKey = Settings.ConfigKey, sortKey = Settings.StashKey, stockKey = Settings.CounterKey;
+                bool config = configKey != KeyCode.None && Input.GetKeyDown(configKey);
+                bool sort = sortKey != KeyCode.None && Input.GetKeyDown(sortKey);
+                bool stock = stockKey != KeyCode.None && Input.GetKeyDown(stockKey);
+                CounterStocking.Tick(stock, config || sort, Time.unscaledTime);
+                if (config)
                 {
                     GameInventory grid = RenderHandler.RaycastElement<GameInventory>(Input.mousePosition, null);
                     if (grid == null)
@@ -60,46 +71,129 @@ namespace SmartStash
                     }
                     Editor.Open(grid);
                 }
-                else if (Settings.StashKey != KeyCode.None && Input.GetKeyDown(Settings.StashKey)) Runner.Start();
+                else if (sort) Runner.Start();
             }
-            catch (Exception e) { Runner.Cancel(); Editor.StopPick(); Core.Warn("Smart Stash stopped: " + e); }
+            catch (Exception e) { Runner.Cancel(); Editor.StopPick(); Core.Warn("Smart Stash & Stock stopped: " + e); }
         }
     }
 
     internal static class Settings
     {
-        private static ConfigEntry<string> stashKey, configKey;
-        private static ConfigEntry<bool> vendingEnabled;
-        internal static KeyCode StashKey { get { return ParseKey(stashKey.Value, KeyCode.Tab); } }
-        internal static KeyCode ConfigKey { get { return ParseKey(configKey.Value, KeyCode.BackQuote); } }
+        private static ConfigEntry<string> stashKey, configKey, counterKey;
+        private static ConfigEntry<bool> vendingEnabled, counterRoundDownAutoDefault;
+        private static ConfigEntry<int> counterCrimeDefault, counterRoundDownDefault;
+        internal const string StashKeySetting = "keybind";
+        internal const string ConfigKeySetting = "configkey";
+        internal const string CounterKeySetting = "counter_keybind";
+        internal const string CounterCrimeKey = "counter_crime_limit";
+        internal const string CounterRoundDownKey = "counter_round_down_credits";
+        internal const string CounterRoundDownAutoKey = "counter_round_down_auto";
+        internal const string LegacyCounterRoundDownKey = "counter_round_down_limit";
+        private const int DefaultRoundDownCredits = 10;
+        internal static KeyCode StashKey { get { return ParseKey(stashKey?.Value, KeyCode.Tab); } }
+        internal static KeyCode ConfigKey { get { return ParseKey(configKey?.Value, KeyCode.BackQuote); } }
+        internal static int CounterCrimeLimit
+        {
+            get { return GetCounterLimit(CounterCrimeKey, counterCrimeDefault, 0); }
+            set { SetCounterLimit(CounterCrimeKey, counterCrimeDefault, 0, value); }
+        }
+        private static int LegacyRoundDownLimit
+        {
+            get { return ModHelper.GetModDataInt(Core.Id, LegacyCounterRoundDownKey, int.MinValue); }
+        }
+        internal static bool CounterRoundDownAuto
+        {
+            get
+            {
+                int legacy = LegacyRoundDownLimit;
+                bool fallback = legacy == int.MinValue ? counterRoundDownAutoDefault?.Value ?? true : legacy < 0;
+                return ModHelper.GetModDataBool(Core.Id, CounterRoundDownAutoKey, fallback);
+            }
+            set
+            {
+                if (PlayerStore.Instance == null) counterRoundDownAutoDefault?.Set(value);
+                else if (!ModHelper.HasModData(Core.Id, CounterRoundDownAutoKey) || CounterRoundDownAuto != value)
+                    ModHelper.SetModDataBool(Core.Id, CounterRoundDownAutoKey, value);
+            }
+        }
+        internal static int CounterRoundDownLimit
+        {
+            get
+            {
+                int legacy = LegacyRoundDownLimit;
+                int fallback = legacy >= 0 ? legacy : counterRoundDownDefault?.Value ?? DefaultRoundDownCredits;
+                return Math.Max(0, ModHelper.GetModDataInt(Core.Id, CounterRoundDownKey, fallback));
+            }
+            set { SetCounterLimit(CounterRoundDownKey, counterRoundDownDefault, 0, value); }
+        }
+        private static int GetCounterLimit(string key, ConfigEntry<int> fallback, int minimum)
+        {
+            int defaultValue = fallback?.Value ?? minimum;
+            return Math.Max(minimum, ModHelper.GetModDataInt(Core.Id, key, defaultValue));
+        }
+        private static void SetCounterLimit(string key, ConfigEntry<int> fallback, int minimum, int value)
+        {
+            value = Math.Max(minimum, value);
+            if (PlayerStore.Instance == null) fallback?.Set(value);
+            else if (ModHelper.GetModDataInt(Core.Id, key, int.MinValue) != value) ModHelper.SetModDataInt(Core.Id, key, value);
+        }
+        internal static KeyCode CounterKey { get { return ParseKey(counterKey?.Value, KeyCode.R); } }
+        internal static string StashKeyName { get { return KeyBindHelper.KeyName(StashKey); } }
+        internal static string ConfigKeyName { get { return KeyBindHelper.KeyName(ConfigKey); } }
+        internal static string CounterKeyName { get { return KeyBindHelper.KeyName(CounterKey); } }
         internal static bool VendingEnabled { get { return vendingEnabled.Value; } }
         internal static float Minimum, Relative;
         internal static int LowCap = 1, HighCap = 2;
         internal static StockOptions StockSnapshot()
         { return new StockOptions { Enabled = VendingEnabled, Minimum = Minimum, Relative = Relative, LowCap = LowCap, HighCap = HighCap }; }
-        private const string Section = "智能归仓 Smart Stash";
+        private const string Section = "智能归仓与上货 Smart Stash & Stock";
         private static KeyCode ParseKey(string text, KeyCode fallback)
         {
             KeyCode value; return Enum.TryParse<KeyCode>(text, true, out value) ? value : fallback;
         }
+        internal static void RegisterHotkeys(ModConfig config)
+        {
+            // Keep the original config keys so existing bindings survive updates.
+            stashKey = config.Define(StashKeySetting, "Tab", Section, () => Loc.Get("key_sort"), null, null, false);
+            configKey = config.Define(ConfigKeySetting, "BackQuote", Section, () => Loc.Get("key_config"), null, null, false);
+            counterKey = config.Define(CounterKeySetting, "R", Section, () => Loc.Get("counter_key"), null, null, false);
+            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "stash_key", () => Loc.Get("key_sort"),
+                () => StashKey, v => SaveHotkey(stashKey, v), () => Loc.Get("option_sort_help"));
+            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "config_key", () => Loc.Get("key_config"),
+                () => ConfigKey, v => SaveHotkey(configKey, v), () => Loc.Get("option_config_help"));
+            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "counter_key", () => Loc.Get("counter_key"),
+                () => CounterKey, v => SaveHotkey(counterKey, v), () => Loc.Get("counter_key_help", CounterKeyName));
+        }
+        private static void SaveHotkey(ConfigEntry<string> entry, KeyCode key)
+        {
+            entry.Set(key.ToString());
+            Editor.HotkeysChanged();
+        }
         internal static void Register()
         {
             ModConfig c = ModHelper.GetConfig(Core.Id);
-            stashKey = c.Define("keybind", "Tab", Section, () => Loc.Get("key_sort"), null, () => Loc.Get("key_sort_help"), false);
-            configKey = c.Define("configkey", "BackQuote", Section, () => Loc.Get("key_config"), null, () => Loc.Get("key_config_help"), false);
+            SharedStockExclusions.Register(c);
+            RegisterHotkeys(c);
+            counterCrimeDefault = c.Define(CounterCrimeKey, 0, "Counter Stocking / 顾客上货",
+                () => Loc.Get("counter_crime_limit"), null, null, () => Loc.Get("counter_crime_help"), false);
+            // Read the old combined setting as a fallback. Only the new two fields are editable.
+            int legacyRoundDown = c.Define(LegacyCounterRoundDownKey, -1, "Counter Stocking / 顾客上货", null, null, null, null, false).Value;
+            counterRoundDownAutoDefault = c.Define(CounterRoundDownAutoKey, legacyRoundDown < 0, "Counter Stocking / 顾客上货",
+                () => Loc.Get("counter_round_down_auto"), () => Loc.Get("counter_round_down_auto_help"), false);
+            counterRoundDownDefault = c.Define(CounterRoundDownKey, legacyRoundDown >= 0 ? legacyRoundDown : DefaultRoundDownCredits,
+                "Counter Stocking / 顾客上货", () => Loc.Get("counter_round_down_credits"), null, null,
+                () => Loc.Get("counter_round_down_help"), false);
             vendingEnabled = c.Define("vending", true, Section, () => Loc.Get("option_vending"), () => Loc.Get("option_vending_help"), false);
-            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "stash_key", () => Loc.Get("title"), () => StashKey, v => stashKey.Set(v.ToString()), () => Loc.Get("option_sort_help"));
-            ModHelper.AddGameOptionKeyBind(Core.Id, ModHelper.OPTION_SECTION_KEYBIND, "config_key", () => Loc.Get("option_config"), () => ConfigKey, v => configKey.Set(v.ToString()), () => Loc.Get("option_config_help"));
             ModHelper.AddGameOptionSection(Core.Id, "stock", () => Loc.Get("option_vending_title"));
-            Slider("min_score", Loc.Get("option_min"), () => Minimum, v => Minimum = v, 500, false);
-            Slider("rel_floor", Loc.Get("option_relative"), () => Relative, v => Relative = v, 100, true);
-            Slider("cap_low", Loc.Get("option_low"), () => LowCap, v => LowCap = Mathf.RoundToInt(v), 9, true);
-            Slider("cap_high", Loc.Get("option_high"), () => HighCap, v => HighCap = Mathf.RoundToInt(v), 9, true);
-            ModHelper.AddDebugFunction(Core.Id, ModHelper.DEBUG_CATEGORY_SPECIAL, "Smart Stash: Last Run", () => Core.Log(Runner.LastSummary), false);
+            Slider("min_score", () => Loc.Get("option_min"), () => Minimum, v => Minimum = v, 500, false);
+            Slider("rel_floor", () => Loc.Get("option_relative"), () => Relative, v => Relative = v, 100, true);
+            Slider("cap_low", () => Loc.Get("option_low"), () => LowCap, v => LowCap = Mathf.RoundToInt(v), 9, true);
+            Slider("cap_high", () => Loc.Get("option_high"), () => HighCap, v => HighCap = Mathf.RoundToInt(v), 9, true);
+            ModHelper.AddDebugFunction(Core.Id, ModHelper.DEBUG_CATEGORY_SPECIAL, "Smart Stash & Stock: Last Run", () => Core.Log(Runner.LastSummary), false);
         }
-        private static void Slider(string key, string label, Func<float> get, Action<float> set, float max, bool whole)
+        private static void Slider(string key, Func<string> label, Func<float> get, Action<float> set, float max, bool whole)
         {
-            ModHelper.AddGameOptionSlider(Core.Id, "stock", key, () => label, get, v =>
+            ModHelper.AddGameOptionSlider(Core.Id, "stock", key, label, get, v =>
             {
                 v = Mathf.Clamp(v, 0, max); set(v); SaveStock(StockSnapshot());
             }, 0, max, whole, () => Loc.Get("option_limits_help"));

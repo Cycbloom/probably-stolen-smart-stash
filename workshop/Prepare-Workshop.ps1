@@ -5,7 +5,7 @@ $project = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $project 'dist/SmartStash'
 [xml]$manifest = Get-Content -LiteralPath (Join-Path $project 'manifest.xml') -Raw
 $version = [string]$manifest.Manifest.ModVersion
-$preview = Get-Item -LiteralPath (Join-Path $PSScriptRoot 'assets/preview.jpg')
+$preview = Get-Item -LiteralPath (Join-Path $PSScriptRoot 'assets/preview-stash-and-stock.jpg')
 if ($preview.Length -ge 1MB) { throw 'Workshop cover must be smaller than 1 MB.' }
 if ($manifest.Manifest.ID -cne 'local.smart_stash' -or $version -notmatch '^\d+\.\d+\.\d+$') {
     throw 'Expected the existing Smart Stash ID and a numeric release version.'
@@ -35,7 +35,13 @@ New-Item -ItemType Directory -Force -Path $translations | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $project 'Localization') -Filter '*.csv' -File |
     Copy-Item -Destination $translations -Force
 
-Copy-Item -LiteralPath $preview.FullName -Destination $release -Force
+$docs = Join-Path $staged 'docs'
+New-Item -ItemType Directory -Force -Path $docs | Out-Null
+foreach ($name in 'TESTING.md', 'PROVENANCE.md', 'SPECIAL_AREAS.md') {
+    Copy-Item -LiteralPath (Join-Path $build "docs/$name") -Destination $docs -Force
+}
+
+Copy-Item -LiteralPath $preview.FullName -Destination (Join-Path $release "preview.jpg") -Force
 $archive = Join-Path $release "SmartStash-$version.zip"
 Compress-Archive -LiteralPath $staged -DestinationPath $archive -Force
 $hashes = @(Get-ChildItem -LiteralPath $staged -Recurse -File | Sort-Object FullName) + @(Get-Item -LiteralPath $archive)

@@ -201,6 +201,25 @@ namespace SmartStash
             if (!node.Not && node.Kind == "all" && node.Children.Count == 1) return Simple(node.Children[0]);
             return null;
         }
+        internal static bool MergeExclusions(Rule rule, IEnumerable<string> items, IEnumerable<string> tags)
+        {
+            var exclusions = items.Select(id => new FilterNode { Kind = "item", Value = id })
+                .Concat(tags.Select(tag => new FilterNode { Kind = "type", Value = tag })).ToList();
+            if (exclusions.Count == 0) return false;
+
+            var original = rule.Negative;
+            var editable = AreaFilters.Simple(original);
+            var children = editable != null && editable.Kind == "any"
+                ? new List<FilterNode>(editable.Children)
+                : new List<FilterNode> { original };
+
+            foreach (var exclusion in exclusions)
+                if (!children.Any(c => !c.Not && c.Kind == exclusion.Kind && c.Value == exclusion.Value))
+                    children.Add(exclusion);
+
+            rule.Reject = new FilterNode { Children = children };
+            return true;
+        }
         internal static string Purpose(Rule rule, Func<string, string> typeName)
         {
             if (!rule.Input) return Loc.Get("purpose_unset");

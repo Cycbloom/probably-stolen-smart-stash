@@ -5,7 +5,7 @@ access_put_only,Tylko odkładanie
 access_take_only,Tylko pobieranie
 all_areas,‹ Wszystkie strefy
 area_last_run,Ostatnie sortowanie: {0}
-area_title,Smart Stash · Strefy składowania
+area_title,Smart Stash & Stock · Strefy składowania
 areas_header,Wybierz strefy składowania
 areas_help,Ustaw odkładanie i pobieranie osobno. Strefy specjalne mają ustawienia domyślne. Zwykłe pojemniki są początkowo nieaktywne. Własne ustawienia mają pierwszeństwo.
 back_to_area,‹ Ustawienia strefy
@@ -42,10 +42,10 @@ machine_input,Wejście przetwarzania
 machine_module,Gniazda modułów
 machine_output,Wyjście
 machine_power,Gniazda zasilania
-menu_config,Konfiguruj Smart Stash
+menu_config,Konfiguruj Smart Stash & Stock
 misc,Różne
 no_exclusions,Brak wykluczonych przedmiotów
-option_config,Konfiguruj Smart Stash
+option_config,Konfiguruj Smart Stash & Stock
 option_vending,Uzupełniaj automat wg wartości
 other_tags,Inne tagi
 pick_exclude,＋ Wybierz do wykluczenia
@@ -72,7 +72,7 @@ restock_yield,Uzupełniaj wg wartości
 result_dest,{0}: Odłożono {1}
 result_help,"Posortuj przedmioty, aby zobaczyć wynik."
 run_moved,Przeniesiono: {0}. Pozostało na miejscu: {1}.
-run_no_sources,Żadna dostępna strefa nie zezwala na pobieranie. Otwórz ustawienia Smart Stash.
+run_no_sources,Żadna dostępna strefa nie zezwala na pobieranie. Otwórz ustawienia Smart Stash & Stock.
 run_no_targets,Żadna odpowiednia strefa nie zezwala na odkładanie. Przedmioty pozostały na miejscu.
 run_predicted,Szacunkowo do przeniesienia: {0}. Pozostanie na miejscu: {1}.
 run_waiting,Obliczanie…
@@ -85,7 +85,69 @@ tags_show,Pokaż tagi
 take_out,Pobieraj
 take_out_finished,Pobieraj (gotowe produkty)
 take_out_unavailable,Pobieraj (tu niedostępne)
-title,Smart Stash
+title,Smart Stash & Stock
 vending_purpose,Automat · {0}
+restock_relative,Minimalny % najlepszego wyniku (0 = wyłączone)
+storage_showcase,Gablota wystawowa
+counter_by_demand,Według potrzeb klienta
+counter_clear_selection,Według potrzeb klienta
+counter_default_wine_bottle,Butelka Wina (Niedokończona)
+counter_stock_paused,Wykładanie towaru klawiszem {0} jest wyłączone. Nadal można zmieniać filtry.
 processing_purpose,Przetwarzanie · {0}
+restock_high,Wysoki limit szansy sprzedaży na przedmiot (0 = nieograniczony)
+processing_default,"Skorzystaj z zasad gry, aby uzupełnić dane wejściowe"
+storage_after_hours,Inwentaryzacja po godzinach pracy
+counter_default_yeast_bioreactor,Bioreaktor drożdżowy
+counter_exclude_hypertech,Przedmioty hipertechniczne
+counter_shared_exclusions_count,Wykluczenia dla wszystkich zapisów: {0}
+pack_input,Wejście do pakowania
+exclude_replace,Zastąp wybranymi przedmiotami
+fridge_purpose,{0} · Tylko kwalifikujące się do premii
+storage_hireling,Inwentarz pracowników
+option_vending_title,Smart Stash & Stock · Uzupełnianie zapasów automatów
+storage_back,Tylna lada
+storage_front,Przednia lada
+purpose_description,Filtruj według opisu
+category_limit,Ogranicz kategorie… (opcjonalnie)
+restock_low,Dolny limit szansy sprzedaży na przedmiot (0 = nieograniczony)
+storage_main,Główny inwentarz
+storage_slot,Miejsce
+storage_temp,Tymczasowe gniazdo
+counter_round_down_credits,Ręczny limit zaokrąglania w dół (kredyty)
+counter_local_exclusions,Przedmioty wykluczone w tym zapisie
+fridge_header,Chłodnictwo · {0}
+slider_value,{0}: {1}
+counter_default_self_refilling_perfume,Neuroaktywne samonapełniające się perfumy SYNC
+sample_battery,Bateria
+counter_result,Wyłożono: {0} · Wycena {1} / budżet {2} · Zaokrąglenie w dół {3}
+hotkeys_edit_help,"Zmień skróty w Ustawieniach gry → Sterowanie. Kliknij „Zastosuj”, aby zapisać je dla wszystkich zapisów."
+option_relative,Względne minimum (%)
+counter_crime_limit,Limit wartości przestępczej
+hotkeys_title,Skróty
+hotkeys_summary,Uporządkuj magazyn: {0} · Ustaw strefę: {1} · Zaopatrz ladę: {2}
+counter_shared_exclusions,Wykluczone towary · Wszystkie zapisy
+limited_purpose,{0} (ograniczone kategorie)
+restock_min,Minimalny wynik uzupełnienia zapasów (0 = wyłączony)
+option_low,Dolny limit mnożnika (0 = nieograniczony)
+pack_input_purpose,"Wypełnij jedną porcję przepisu, gdy okno jest otwarte"
+pawned,Zastawiony
+storage_hidden,Ukryte przechowywanie
+counter_default_neuroactive_perfume,Neuroaktywne perfumy SYNC
+counter_default_pheromone_perfume,Feromonowe perfumy L'ESSENCE
+counter_finished_wine,Butelka Wina (Gotowe Wino)
 processing_title,Przetwarzanie · Uzupełnianie materiałów
+sample_tape,Taśma
+sample_box,Przechowywanie w gospodarstwie domowym
+counter_add_hypertech_exclusion,Wyklucz wszystkie przedmioty hipertechniczne
+counter_round_down_auto,Automatycznie ustawiaj limit zaokrąglania w dół
+option_high,Wysoki limit mnożnika (0 = nieograniczony)
+purpose_many,{0} i więcej (kategorie: {1})
+counter_pick_include,＋ Wybierz towar do wyłożenia
+category_clear_limits,Wyczyść limity kategorii
+counter_crime_current,Aktualna wartość przestępstwa w rejestrze bezpieczeństwa: {0}
+option_min,Minimalny wynik krańcowy
+counter_default_turbo_booster_adv,Zaawansowany turbowzmacniacz
+purpose_items,{0} wybrane typy elementów
+counter_allow_stock,Zezwalaj na zaopatrzenie
+counter_key,Zaopatrz ladę
+counter_stock_categories,Jakie towary mogą trafić na ladę?

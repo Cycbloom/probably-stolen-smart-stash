@@ -16,6 +16,10 @@ namespace SmartStash
                     PlayerStore.Instance != null && (int)PlayerStore.Instance.playerLocation == 0;
             }
         }
+        internal static bool IsSalesCounter(GameInventory grid)
+        {
+            return grid != null && grid == EmporiumEntry.Instance?.backInvinvElement;
+        }
         internal static Dictionary<GameInventory, string> Roots()
         {
             var result = new Dictionary<GameInventory, string>();
@@ -67,12 +71,12 @@ namespace SmartStash
             return !string.IsNullOrEmpty(grid.identifier) ? "r:" + grid.identifier : null;
         }
 
-        internal static Rule Read(GameInventory grid)
+        internal static Rule Read(GameInventory grid, bool preview = false)
         {
             string key = Key(grid);
             string current = key == null ? null : ModHelper.GetModData(Core.Id, key, null);
             Rule r = Rule.Parse(current);
-            if (r != null) { if (r.Input) r.Output = false; return r; }
+            if (r != null) { if (r.Input) r.Output = false; return ReadAreaRule(grid, key, r, preview); }
             if (current != null)
             {
                 Core.Warn("Invalid storage rule. Sorting disabled for area: " + key);
@@ -84,9 +88,15 @@ namespace SmartStash
             {
                 r = Rule.FromLegacy(old, ModHelper.GetModData(Core.LegacyId, "x:" + key, null), ModHelper.GetModData(Core.LegacyId, "m:" + key, null));
                 if (r.Input) r.Output = false;
-                Save(grid, r); return r;
+                Save(grid, r); return ReadAreaRule(grid, key, r, preview);
             }
-            return new Rule();
+            return ReadAreaRule(grid, key, new Rule(), preview);
+        }
+        private static Rule ReadAreaRule(GameInventory grid, string key, Rule rule, bool preview)
+        {
+            if (IsSalesCounter(grid)) CounterPreferences.Migrate(grid, rule);
+            else if (key != null && Vending.Machine(grid) != null) Vending.SeedExclusions(grid, key, rule, preview);
+            return rule;
         }
         internal static void Save(GameInventory grid, Rule rule)
         {
@@ -140,6 +150,7 @@ namespace SmartStash
             string key = Key(grid); if (key == null) return new AreaAccess();
             string saved = ModHelper.GetModData(Core.Id, "access:" + key, null);
             var preset = saved == null ? AreaAccess.Initial(Fridge.Smart(grid), Vending.Machine(grid) != null, MachineAreas.Output(grid), OpenedSupplyCrate(grid)) : null;
+            if (preset != null && (IsSalesCounter(grid) || PackingMachine.Section(grid) == "storage")) preset.Insert = true;
             return AreaAccess.Resolve(saved, preset);
         }
         private const string StolenLockId = "LOCK_ID_STOLEN";
@@ -270,6 +281,8 @@ namespace SmartStash
             GameItem p = grid.GetParentItem();
             ColdZone zone = Fridge.Zone(grid);
             if (zone != ColdZone.None) return p.GetDisplayName(false) + " / " + Fridge.Name(zone);
+            string packingSection = PackingMachine.Section(grid);
+            if (packingSection == "storage") return p.GetDisplayName(false) + " / " + Loc.Get("pack_input");
             string role = MachineAreas.Label(MachineAreas.Role(grid));
             if (p != null && role.Length == 0 && MachineAreas.MouseTrap(grid)) role = MachineAreas.Label("trap");
             if (p != null && role.Length > 0) return p.GetDisplayName(false) + " / " + role;

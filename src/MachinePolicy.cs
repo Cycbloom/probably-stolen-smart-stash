@@ -1,7 +1,55 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace SmartStash
 {
     internal static class Vending
     {
+        // Old tickets and scratchers do not all carry the native LOTTERY type.
+        private static readonly string[] DefaultExcludedItems = { "gamblers_coin", "lottery_ticket_old", "scratcher", "scratcher_stack" };
+        private static readonly string[] DefaultExcludedTypes = { "LOTTERY", "DOCUMENT" };
+
+        internal static void SeedExclusions(GameInventory grid, string key, Rule rule, bool preview = false)
+        {
+            string marker = "vending_exclusions_v2:" + key;
+            if (ModHelper.GetModDataBool(Core.Id, marker, false)) return;
+
+            string oldMarker = "vending_exclusions_v1:" + key;
+            bool hasInitialDefaults = ModHelper.GetModDataBool(Core.Id, oldMarker, false);
+            IEnumerable<string> items = SharedStockExclusions.TradeSupplies;
+            IEnumerable<string> types = new[] { "ACCESS_CARD", SharedStockExclusions.HypertechGroupKey };
+            if (!hasInitialDefaults)
+            {
+                items = items.Concat(DefaultExcludedItems);
+                types = types.Concat(DefaultExcludedTypes);
+            }
+
+            var previous = rule.Reject;
+            AreaFilters.MergeExclusions(rule, items, types);
+            if (Rule.Parse(rule.Serialize()) == null)
+            {
+                rule.Reject = previous;
+                Core.Warn("Vending exclusions could not be added to an oversized rule: " + key);
+                return;
+            }
+            if (preview) return;
+            Storage.Save(grid, rule);
+            if (!hasInitialDefaults) ModHelper.SetModDataBool(Core.Id, oldMarker, true);
+            ModHelper.SetModDataBool(Core.Id, marker, true);
+        }
+
+        internal static void AddStockTags(GameItem item, List<string> types)
+        {
+            if (SharedStockExclusions.IsHypertech(item.identifier, item.IsTag))
+                types.Add(SharedStockExclusions.HypertechGroupKey);
+        }
+
+        internal static bool IsDefaultExcludedItem(string id)
+        {
+            return Array.IndexOf(DefaultExcludedItems, id) >= 0;
+        }
+
         internal static GameItem Machine(GameInventory grid)
         {
             var scene = EmporiumEntry.Instance;

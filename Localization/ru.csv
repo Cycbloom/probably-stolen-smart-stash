@@ -5,7 +5,7 @@ access_put_only,Только размещение
 access_take_only,Только изъятие
 all_areas,‹ Все зоны
 area_last_run,Последняя сортировка: {0}
-area_title,Smart Stash · Зоны хранения
+area_title,Smart Stash & Stock · Зоны хранения
 areas_header,Выберите зоны хранения
 areas_help,Настройте размещение и изъятие отдельно. У особых зон есть исходные настройки. Обычные контейнеры изначально неактивны. Ваши настройки имеют приоритет.
 back_to_area,‹ Настройки зоны
@@ -42,10 +42,10 @@ machine_input,Вход сырья
 machine_module,Слоты модулей
 machine_output,Выход продукции
 machine_power,Слоты питания
-menu_config,Настроить Smart Stash
+menu_config,Настроить Smart Stash & Stock
 misc,Разное
 no_exclusions,Нет исключённых предметов
-option_config,Настроить Smart Stash
+option_config,Настроить Smart Stash & Stock
 option_vending,Пополнять автомат по выгоде
 other_tags,Другие теги
 pick_exclude,＋ Выбрать исключения
@@ -72,7 +72,7 @@ restock_yield,Пополнять по выгоде
 result_dest,{0}: размещено {1}
 result_help,"Разложите предметы, чтобы увидеть здесь результат."
 run_moved,Перемещено: {0}. Осталось на месте: {1}.
-run_no_sources,Нет доступных зон для изъятия. Откройте настройки Smart Stash.
+run_no_sources,Нет доступных зон для изъятия. Откройте настройки Smart Stash & Stock.
 run_no_targets,Нет подходящих зон для размещения. Предметы остались на месте.
 run_predicted,Ожидается перемещение: {0}. Останется на месте: {1}.
 run_waiting,Расчёт…
@@ -85,7 +85,69 @@ tags_show,Показать теги
 take_out,Изымать
 take_out_finished,Изымать (готовая продукция)
 take_out_unavailable,Изымать (здесь недоступно)
-title,Smart Stash
+title,Smart Stash & Stock
 vending_purpose,Торговый автомат · {0}
+restock_relative,Минимальный % от наилучшего результата (0 = выключено)
+storage_showcase,Витрина
+counter_by_demand,По запросу покупателя
+counter_clear_selection,По запросу покупателя
+counter_default_wine_bottle,Бутылка вина (незаконченная)
+counter_stock_paused,Выкладка клавишей {0} отключена. Фильтры ниже по-прежнему можно менять.
 processing_purpose,Обработка · {0}
+restock_high,Высокий лимит вероятности продажи на единицу товара (0 = неограниченно)
+processing_default,"Используйте правила игры, чтобы пополнить входные данные."
+storage_after_hours,Инвентаризация после закрытия
+counter_default_yeast_bioreactor,Биореактор для дрожжей
+counter_exclude_hypertech,Гипертехнические предметы
+counter_shared_exclusions_count,Исключено во всех сохранениях: {0}
+pack_input,Упаковка входных данных
+exclude_replace,Заменить выбранными предметами
+fridge_purpose,{0} · Только для бонусов
+storage_hireling,Инвентаризация сотрудников
+option_vending_title,Smart Stash & Stock · Пополнение торговых запасов
+storage_back,Задний прилавок
+storage_front,Передний прилавок
+purpose_description,Фильтровать по описанию
+category_limit,Ограничить категории… (необязательно)
+restock_low,Низкий лимит вероятности продажи на единицу товара (0 = неограниченно)
+storage_main,Основной инвентарь
+storage_slot,Ячейка
+storage_temp,Временный слот
+counter_round_down_credits,Лимит округления вручную (кредиты)
+counter_local_exclusions,"Предметы, исключённые в этом сохранении"
+fridge_header,Холодильное оборудование · {0}
+slider_value,{0}: {1}
+counter_default_self_refilling_perfume,Самопополняемые нейроактивные духи SYNC
+sample_battery,Батарея
+counter_result,Выложено: {0} · Сумма {1} / бюджет {2} · Округление вниз {3}
+hotkeys_edit_help,"Измените клавиши в настройках игры → Управление. Нажмите «Применить», чтобы сохранить их для всех сохранений."
+option_relative,Относительный минимум (%)
+counter_crime_limit,Предел значения преступления
+hotkeys_title,Ярлыки
+hotkeys_summary,Разложить товары: {0} · Настроить хранилище: {1} · Выложить товар: {2}
+counter_shared_exclusions,Исключения при выкладке · Для всех сохранений
+limited_purpose,{0} (категории ограничены)
+restock_min,Минимальный балл пополнения запасов (0 = выключено)
+option_low,Низкий предел множителя (0 = неограниченно)
+pack_input_purpose,"Заполните одну партию рецептов, пока окно открыто."
+pawned,Заложенный
+storage_hidden,Скрытое хранилище
+counter_default_neuroactive_perfume,Нейроактивные духи SYNC
+counter_default_pheromone_perfume,Духи с феромонами L'ESSENCE
+counter_finished_wine,Бутылка вина (готовое вино)
 processing_title,Обработка · Пополнение сырья
+sample_tape,Лента
+sample_box,Бытовое хранение
+counter_add_hypertech_exclusion,Исключить все элементы Hypertech
+counter_round_down_auto,Автоматически устанавливать предел округления
+option_high,Максимальный предел множителя (0 = неограниченно)
+purpose_many,{0} и более ({1} категорий)
+counter_pick_include,＋ Выбрать товары для выкладки
+category_clear_limits,Очистить ограничения категорий
+counter_crime_current,Текущее значение преступления в записи безопасности: {0}
+option_min,Минимальный предельный балл
+counter_default_turbo_booster_adv,Продвинутый турбоусилитель
+purpose_items,{0} выбранных типов элементов
+counter_allow_stock,Разрешить выкладку
+counter_key,Выложить товар на прилавок
+counter_stock_categories,Какие товары можно выложить на прилавок?

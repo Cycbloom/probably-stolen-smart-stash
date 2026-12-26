@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Manifest>
   <ID>local.smart_stash</ID>
-  <Name>智能归仓 Smart Stash</Name>
+  <Name>智能归仓与上货 Smart Stash &amp; Stock</Name>
   <Author>Cycbloom</Author>
-  <ModVersion>0.9.0</ModVersion>
-  <Description>按类别一键整理库存，分别设置每个储藏区的放入、拿出与排除规则。 / Sort by category with separate Put In, Take Out and exclusion rules for each storage area.</Description>
-  <GameVersions><Version>1.0.1.4</Version></GameVersions>
+  <ModVersion>0.9.25</ModVersion>
+  <Description>一键整理储藏区，并按顾客需求和预算自动上货。 / Sort storage and stock the counter for the buyer’s needs and budget.</Description>
+  <GameVersions><Version>1.0.1</Version></GameVersions>
   <Prerequisites/>
   <Assemblies><Assembly>SmartStash.dll</Assembly></Assemblies>
   <Capabilities/>

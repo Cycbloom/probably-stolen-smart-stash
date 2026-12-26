@@ -5,7 +5,7 @@ access_put_only,入れるのみ
 access_take_only,取り出すのみ
 all_areas,‹ 全エリア
 area_last_run,前回の整理：{0}
-area_title,Smart Stash · 収納エリア
+area_title,Smart Stash & Stock · 収納エリア
 areas_header,収納エリアを選択
 areas_help,入れる権限と取り出す権限は別々に設定できます。専用エリアには初期設定があります。通常の容器は初期状態では無効です。手動設定が優先されます。
 back_to_area,‹ エリア設定
@@ -42,10 +42,10 @@ machine_input,加工材料
 machine_module,モジュールスロット
 machine_output,完成品取り出し口
 machine_power,電源スロット
-menu_config,Smart Stash を設定
+menu_config,Smart Stash & Stock を設定
 misc,その他
 no_exclusions,除外アイテムなし
-option_config,Smart Stash を設定
+option_config,Smart Stash & Stock を設定
 option_vending,自販機を収益優先で補充
 other_tags,その他のタグ
 pick_exclude,＋ 除外する品を選択
@@ -72,7 +72,7 @@ restock_yield,収益優先で補充
 result_dest,{0}：{1} 個収納
 result_help,整理を実行すると、ここに結果が表示されます。
 run_moved,移動：{0} 個。元の場所に残った数：{1} 個。
-run_no_sources,取り出し可能なエリアがありません。Smart Stash の設定を開いてください。
+run_no_sources,取り出し可能なエリアがありません。Smart Stash & Stock の設定を開いてください。
 run_no_targets,受け入れ可能なエリアがありません。アイテムは元の場所にあります。
 run_predicted,移動見込み：{0} 個。元の場所に残る見込み：{1} 個。
 run_waiting,計算中…
@@ -85,7 +85,69 @@ tags_show,タグを表示
 take_out,取り出す
 take_out_finished,取り出す（完成品）
 take_out_unavailable,取り出す（この場所では不可）
-title,Smart Stash
+title,Smart Stash & Stock
 vending_purpose,自販機 · {0}
+restock_relative,ベストスコアの最小% (0 = オフ)
+storage_showcase,ディスプレイケース
+counter_by_demand,客の希望に合わせる
+counter_clear_selection,客の希望に合わせる
+counter_default_wine_bottle,ワインボトル（未完成）
+counter_stock_paused,{0} での品出しは無効です。下の絞り込み設定は変更できます。
 processing_purpose,加工 · {0}
+restock_high,アイテムごとの高い販売チャンス制限 (0 = 無制限)
+processing_default,ゲームのルールを使用して入力を補充する
+storage_after_hours,時間外在庫
+counter_default_yeast_bioreactor,酵母バイオリアクター
+counter_exclude_hypertech,ハイパーテックアイテム
+counter_shared_exclusions_count,全セーブ共通の除外：{0} 種
+pack_input,パッキングインプット
+exclude_replace,選択したアイテムと交換する
+fridge_purpose,{0} · ボーナスの対象のみ
+storage_hireling,従業員の在庫
+option_vending_title,Smart Stash & Stock · 自動販売機の再入荷
+storage_back,奥のカウンター
+storage_front,手前のカウンター
+purpose_description,説明によるフィルター
+category_limit,カテゴリを制限… (オプション)
+restock_low,アイテムごとの販売チャンスの制限が低い (0 = 無制限)
+storage_main,主な在庫
+storage_slot,スロット
+storage_temp,一時スロット
+counter_round_down_credits,手動切り捨て制限 (クレジット)
+counter_local_exclusions,このセーブだけの除外
+fridge_header,冷凍 · {0}
+slider_value,{0}: {1}
+counter_default_self_refilling_perfume,SYNCニューロアクティブ香水（自動補充）
+sample_battery,バッテリー
+counter_result,品出し：{0} 個 · 見積額 {1} / 予算 {2} · 端数切り捨て {3}
+hotkeys_edit_help,ゲーム設定 → キー設定で変更できます。「適用」を押すと全セーブ共通で保存されます。
+option_relative,相対最小値 (%)
+counter_crime_limit,犯罪価値の制限
+hotkeys_title,ショートカット
+hotkeys_summary,一括整理：{0} · 収納の設定：{1} · 品出し：{2}
+counter_shared_exclusions,品出しの除外リスト · 全セーブ共通
+limited_purpose,{0} (カテゴリー限定)
+restock_min,最小在庫スコア (0 = オフ)
+option_low,低い乗数制限 (0 = 無制限)
+pack_input_purpose,ウィンドウが開いている間に 1 つのレシピ バッチを入力します
+pawned,質入れ済み
+storage_hidden,隠しストレージ
+counter_default_neuroactive_perfume,SYNCニューロアクティブ香水
+counter_default_pheromone_perfume,L'ESSENCEフェロモン香水
+counter_finished_wine,ワインボトル（完成ワイン）
 processing_title,加工 · 原料の自動補充
+sample_tape,テープ
+sample_box,家庭用保管庫
+counter_add_hypertech_exclusion,すべてのハイパーテック アイテムを除外する
+counter_round_down_auto,切り捨て限度額を自動的に設定する
+option_high,高い乗数制限 (0 = 無制限)
+purpose_many,{0} 個以上 ({1} カテゴリ)
+counter_pick_include,＋ 品出しする商品を選ぶ
+category_clear_limits,カテゴリ制限をクリアする
+counter_crime_current,セキュリティ レコード内の現在の犯罪値: {0}
+option_min,最小限界スコア
+counter_default_turbo_booster_adv,高度なターボブースター
+purpose_items,{0} 個のアイテム タイプを選択しました
+counter_allow_stock,品出しを許可
+counter_key,カウンターに品出し
+counter_stock_categories,カウンターに出せる商品

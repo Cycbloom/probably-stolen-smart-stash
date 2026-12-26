@@ -1,12 +1,16 @@
-# 智能归仓 Smart Stash 0.9.0
+# 智能归仓与上货 Smart Stash & Stock 0.9.25
 
 **分别允许放入、允许拿出，再指定收纳类别，具体搬运自动决定。** 专用区域提供初始预设，普通箱柜保持手动选择，不用设置路线或优先级。
 
 源码以 [MIT 许可](LICENSE) 开放。[版本下载](https://github.com/Cycbloom/probably-stolen-smart-stash/releases) · [问题与翻译反馈](https://github.com/Cycbloom/probably-stolen-smart-stash/issues)
 
+## 快捷键
+
+在游戏设置的「按键设置」里分别修改「一键归仓」「打开归仓与上货设置」「顾客上货」，然后点击「应用」。默认键分别为 Tab、`` ` ``（通常在 Esc 下方、数字 1 左边）和 R。快捷键保存在本机模组配置里，跨存档共用，更新模组也会继续读取。模组设置的「快捷键」栏可以查看当前绑定。
+
 ## 安装与语言
 
-将发布包解压到游戏的 Mods 目录，在模组菜单启用「智能归仓 / Smart Stash」后重启。当前自动验证所用的游戏版本为 Steam open_beta 1.0.1.4。工坊订阅用户应把手动安装的同名目录移出 Mods，以便加载订阅版。无前置依赖。
+将发布包解压到游戏的 Mods 目录，在模组菜单启用「智能归仓与上货 / Smart Stash & Stock」后重启。当前自动验证所用的游戏版本为 1.0.1.4（清单声明兼容 `1.0.1` 系列）。工坊订阅用户应把手动安装的同名目录移出 Mods，以便加载订阅版。无前置依赖。
 
 界面完整支持简体中文和英文。德语、西班牙语、法语、意大利语、日语、韩语、波兰语、巴西葡萄牙语、俄语提供常用界面和操作标签，缺少的文本回退到英文。
 
@@ -14,7 +18,7 @@
 
 ## 用法
 
-1. 鼠标指向一个箱子或储藏区域，按 **反引号（\`）** 打开设置。
+1. 鼠标指向一个箱子或储藏区域，按 **`` ` `` 键** 打开设置。
 2. 分别设置「允许放入」「允许拿出」。两个开关独立、不互斥，可以同时开启；未手动设置过的专用区域使用下表预设。
 3. 允许放入后，勾选日用品、食物饮料、药品医疗、材料等类别，支持多选；主类别会勾选其整组具体标签。
 4. 有几种东西不想放这里，在右边点「点选要排除的物品」，再点游戏中的物品。右键结束。
@@ -44,7 +48,7 @@
 
 点「展开具体标签」可查看每个主类别包含的标签，逐项调整。主类别显示已选数/总数：全部选中为绿色勾选，部分选中为黄色「部分」。点击部分选中的主类别补全整组，再点全部选中的主类别取消整组；其它主类别和排除项保留。旧配置按原来的具体标签显示，不自动扩大接收范围。
 
-日用品（HOUSEHOLD_GOOD）与储藏容器（STORAGE）为两个独立主类别，选择日用品不包含储藏容器；旧的具体标签选择原样保留。文档与门禁卡为两个独立主类别；护甲归入武器弹药。模组主类别包含通用模组（MODULE）、节点（NODE）、水培模组、警报模组、打印机模组和蒸发器模组；「可改装」是物品属性标签，不随模组类别一并勾选。
+日用品（HOUSEHOLD_GOOD）与储藏容器（STORAGE）为两个独立主类别，选择日用品不包含储藏容器；旧的具体标签选择原样保留。文档与门禁卡为两个独立主类别；护甲和安防用品（SECURITY_SUPPLY）归入武器弹药。模组主类别包含通用模组（MODULE）、节点（NODE）、水培模组、警报模组、打印机模组和蒸发器模组；「可改装」是物品属性标签，不随模组类别一并勾选。
 
 ## 自动整理的规则
 
@@ -59,13 +63,39 @@
 - 非己方、固定物品、上锁内容和收纳容器本体不会搬走；当前场景外的库存不访问。
 - 两个动作都关闭即不参与。「随身物品保护」让某种物品不被自动收走；只保护某一件时使用游戏固定标记。
 
-允许售货机放入后，按收益和同类上限补货，设置入口为 设置 → 模组 → 智能归仓 · 售货机补货。低/高系数同类上限默认1/2，0表示不限；绝对与相对收益下界默认关闭。已有存货计入上限，售货机不会被反向清空。
+允许售货机放入后，按收益和同类上限补货，设置入口为 设置 → 模组 → 智能归仓与上货 · 售货机补货。低/高系数同类上限默认1/2，0表示不限；绝对与相对收益下界默认关闭。已有存货计入上限，售货机不会被反向清空。
+
+## 顾客上货
+
+顾客正在买货且交易平板打开时，单按 R 从允许拿出的普通储藏区往后柜台上货，预算按当前报价计算。快速连按两下 R（约 0.28 秒内）尝试小额抹零；两次按键隔开时，仍是两次普通上货。已有柜台物品计入预算和格子。成交仍由玩家在原版平板确认。买水顾客按各自的原版收购条件判断水质。
+
+先模拟柜台空间和堆叠，再按实际柜台报价复核。上货支持普通出售和提供折扣，估价包含当前市场事件、上层区小费和多样化加价。「种类多样」时排除顾客已买或已在柜台的相同物品 ID。柜台装不下时，可先卖这一趟，之后按 R 按当前剩余预算继续。「自动计算抹零上限」默认开启，按当前预算的 5% 向下取整，最低 1、最高 10 信用点。关闭自动后使用「手动抹零上限」，填 0 则双按 R 也不抹零。重新开启自动会保留手动值，方便以后切回。
+
+鼠标指向后柜台并按反引号，或在智能归仓与上货窗口点击底部「顾客上货」，即可打开同一个柜台设置页。「允许上货」控制 R，「允许拿出」允许 Tab 把剩货收回设置好的仓库。Tab 始终跳过后柜台作为存放目标。
+
+没有保存过筛选规则的后柜台默认按顾客需求上货。玩家可以调整类别、具体标签、指定物品和排除规则。清空允许项后恢复按顾客需求上货，排除项始终优先。已有的柜台规则继续沿用。已完成冷藏或冷冻的货物会优先考虑。旧版明确设为「不上架」的物品和标签会迁入柜台排除列表。
+
+在后柜台详情右侧点击「点选要排除的物品」，会打开跨存档排除清单并开始点选。直接点击柜台或仓库里的物品即可加入，点击清单条目可移除。跨存档清单初始排除未酿成的酒瓶、高级涡轮增压器、酵母生物反应器和能提高交易收益的香水。清单还默认排除「超科技物品」，可整体移除或重新开启。酒瓶规则按原版状态判断，空瓶和发酵中的酒默认保留，成品酒也可点选为另一条排除。成品酒默认按顾客需求和预算上货。移除后会记住选择。已有的单品排除继续显示在「仅当前存档的物品排除」下。按类别排除继续跟随存档。
+
+柜台设置页继续提供犯罪度和抹零上限。犯罪度和抹零选项在模组设置的「顾客上货」栏也可编辑，载入存档时共享该存档的设置，未载入时编辑默认值。按 Enter 或离开输入框保存。默认 0，跳过违禁品和赃物。大于 0 时，用治安部记录当前违法金额和柜台上待售物品的预计涉案金额判断。清白货优先，只有还填不满预算时才考虑违禁品，最后考虑赃物。上柜后的报价也会复核。该上限用于 R 自动补货的违禁品和赃物估算；手动交易仍由玩家控制。
+
+Press R with the trade tablet open to stock within the buyer’s current budget. Press R twice quickly to allow a small round-down. Separate presses are normal stocking requests. Confirm the sale yourself, then press R again to fill the next load if the buyer still has a budget.
+
+The back counter’s Allow Stocking toggle controls R. Allow Taking Out lets Tab return leftovers to storage. A counter with no saved selection follows customer demand. Choose your own categories, tags, and specific items or clear the selection to restore this behavior. Exclusions always apply, and finished chilled and frozen goods get priority. Explicit Never Stock choices from the previous interface migrate to exclusions. Use Pick Items to Exclude in the back counter’s settings to open the shared list and pick goods directly from the counter or storage. Shared entries apply across saves on this PC. Unfinished Wine Bottles, Advanced Turbo Boosters, Yeast Bioreactors and trade-boosting perfumes are on the list by default and can be removed. Finished wine follows customer demand and budget by default, and can be picked as a separate exclusion.
+
+## 匠作工坊打包机
+
+启用匠作工坊后，打开打包机内容窗口，关闭该机的自动打包，再按归仓快捷键。智能归仓与上货从一个已允许拿出的普通储藏区补齐一包同种物品，按配方扣除机器里已有的数量。例如厕纸配方需要 6 件，机内已有 2 件时只补 4 件。数量不足或预计放不下时，本轮跳过该储藏区。根据形状和规格决定装量的配方以及消耗原料制作其他物品的配方仍手动投料。 [匠作工坊：打包机](https://steamcommunity.com/sharedfiles/filedetails/?id=3844812991)
+
+点击匠作工坊的「打包」，成品出现后再按一次归仓快捷键。只尝试收走成品，优先放回允许放入的原储藏区；原区拒收、放不下或找不到时再按正常分类寻找其它普通储藏区。没有位置时成品留在机器里。打包机窗口关闭后，常规归仓忽略其所有格子；同时打开多台时使用最近聚焦的机器。
+
+The packaging machine integration is optional. With its Packaging Machine window open and Auto Pack off, the sort key fills one fixed-count batch from one authorized storage area. Press Pack manually. Press the sort key again to collect output, prioritizing the original area if it allows Put In. Closed packing machines are excluded from ordinary sorting. [Artisan Workshop: Packaging Machine](https://steamcommunity.com/sharedfiles/filedetails/?id=3844812991)
 
 ## 售货机与冰箱
 
 反引号指向售货机时，打开专用补货配置。按店内唯一售货机槽位及实际售货库存识别，不依赖原生未设置的专属标签。关闭允许放入时显示「补货暂停」，仍可调整专用参数；重新开启即恢复补货。开关保存后立即回读校验，并在下一帧更新界面，避免在原生开关事件内销毁控件。
 
-售货机只使用一套随存档保存的同类上限及补货分数下界，与游戏模组设置中的售货机补货参数同步，不按机器另存配置。这些参数筛选补货，不改变游戏售价。右侧排除仍独立生效；类别限制是可选项，无需先选择大类别才能自动补货。货源区域须允许拿出。
+售货机只使用一套随存档保存的同类上限及补货分数下界，与游戏模组设置中的售货机补货参数同步，不按机器另存配置。这些参数筛选补货，不改变游戏售价。右侧排除仍独立生效；类别限制是可选项，无需先选择大类别才能自动补货。货源区域须允许拿出。首次读取售货机设置时会把赌徒硬币、彩票、文档、门禁卡、超科技物品、酵母生物反应器和增收香水加入右侧排除列表，之后可以手动移除。
 
 冰箱自动识别为冷藏区与冷冻区，默认只收游戏判定能获得加成的物品：饮料、配给水和指定瓶装水优先冷藏；指定冰淇淋只进冷冻区，Nudka 烈酒优先冷冻以取得更高加成。游戏也会对冷冻区内符合条件的饮料施加冷藏加成，因此专用冷冻物品安排好后，冷藏溢出的饮料可使用剩余冷冻空间。普通食品不会仅因 FOOD 标签就被放入冰箱。
 
@@ -103,11 +133,11 @@
 
 ## English quick start
 
-Extract the SmartStash folder to the game's Mods folder, enable Smart Stash in the Mods menu and restart. Point at storage and press backtick to configure it, or press backtick without a target to see all areas. Set Put In and Take Out separately, select categories and press Tab to sort. Both keys are rebindable.
+Extract the SmartStash folder to the game's Mods folder, enable Smart Stash & Stock in the Mods menu and restart. Point at storage and press `` ` `` (usually below Esc and to the left of 1), or press it without a target to see all areas. Set Put In and Take Out separately, select categories and press Tab to sort. Sort Storage, Open Stash & Stock Settings, and Stock Counter can each be rebound in Game Settings → Key Bindings. Apply to save them for all saves. Updates retain your bindings.
 
-Existing settings carry forward. New picked item rules work across languages. If a legacy name rule stops matching after a language change, remove the rule and pick the item again. Smart Stash pauses transfers while One-Key Stash is enabled.
+Existing settings carry forward. New picked item rules work across languages. If a legacy name rule stops matching after a language change, remove the rule and pick the item again. Smart Stash & Stock pauses transfers while One-Key Stash is enabled.
 
-Offline checks used Steam open_beta 1.0.1.4. Full text is available in English and Simplified Chinese. Nine other game languages translate common controls, using English for additional help.
+Offline checks used Steam open_beta 1.0.1.4. Full text is available in English and Simplified Chinese. Nine other game languages cover the main interface, including counter stocking, exclusions, vending and packaging controls. Some help and diagnostic text falls back to English.
 
 ## 从源码构建 / Build from source
 

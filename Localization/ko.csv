@@ -5,7 +5,7 @@ access_put_only,넣기만 허용
 access_take_only,꺼내기만 허용
 all_areas,‹ 모든 구역
 area_last_run,최근 정리: {0}
-area_title,Smart Stash · 보관 구역
+area_title,Smart Stash & Stock · 보관 구역
 areas_header,보관 구역 선택
 areas_help,넣기와 꺼내기를 각각 설정합니다. 특수 구역에는 기본값이 있습니다. 일반 용기는 기본적으로 비활성화됩니다. 직접 설정한 값이 우선합니다.
 back_to_area,‹ 구역 설정
@@ -42,10 +42,10 @@ machine_input,가공 재료 투입구
 machine_module,모듈 슬롯
 machine_output,생산품 출력구
 machine_power,전원 슬롯
-menu_config,Smart Stash 설정
+menu_config,Smart Stash & Stock 설정
 misc,기타
 no_exclusions,제외 아이템 없음
-option_config,Smart Stash 설정
+option_config,Smart Stash & Stock 설정
 option_vending,자판기 수익 우선 보충
 other_tags,기타 태그
 pick_exclude,＋ 제외할 아이템 선택
@@ -72,7 +72,7 @@ restock_yield,수익 우선 보충
 result_dest,{0}: {1}개 보관
 result_help,아이템을 정리하면 여기에 결과가 표시됩니다.
 run_moved,이동: {0}개. 제자리: {1}개.
-run_no_sources,꺼내기를 허용한 구역이 없습니다. Smart Stash 설정을 여세요.
+run_no_sources,꺼내기를 허용한 구역이 없습니다. Smart Stash & Stock 설정을 여세요.
 run_no_targets,넣을 수 있는 구역이 없습니다. 아이템은 제자리에 남았습니다.
 run_predicted,예상 이동: {0}개. 제자리에 남을 수량: {1}개.
 run_waiting,계산 중…
@@ -85,7 +85,69 @@ tags_show,태그 표시
 take_out,꺼내기
 take_out_finished,꺼내기 (완제품)
 take_out_unavailable,꺼내기 (이 구역에서는 불가)
-title,Smart Stash
+title,Smart Stash & Stock
 vending_purpose,자판기 · {0}
+restock_relative,최고 점수의 최소 %(0 = 꺼짐)
+storage_showcase,진열장
+counter_by_demand,손님이 찾는 상품
+counter_clear_selection,손님이 찾는 상품
+counter_default_wine_bottle,와인병(미완성)
+counter_stock_paused,{0} 키로 상품을 올리는 기능이 꺼져 있습니다. 아래 필터는 계속 바꿀 수 있습니다.
 processing_purpose,가공 · {0}
+restock_high,품목당 높은 판매 기회 제한(0 = 무제한)
+processing_default,게임 규칙을 사용하여 입력을 다시 채우세요.
+storage_after_hours,영업시간 외 재고
+counter_default_yeast_bioreactor,효모 생물반응기
+counter_exclude_hypertech,하이퍼테크 아이템
+counter_shared_exclusions_count,모든 저장 파일에서 제외: {0}종
+pack_input,패킹 입력
+exclude_replace,선택한 항목으로 바꾸기
+fridge_purpose,{0} · 보너스 자격만 해당
+storage_hireling,직원 재고
+option_vending_title,Smart Stash & Stock · 자동판매기 재입고
+storage_back,뒤쪽 판매대
+storage_front,앞쪽 판매대
+purpose_description,설명으로 필터링
+category_limit,카테고리 제한… (선택 사항)
+restock_low,품목당 낮은 판매 기회 제한(0 = 무제한)
+storage_main,주요 인벤토리
+storage_slot,슬롯
+storage_temp,임시 슬롯
+counter_round_down_credits,수동 반올림 한도(학점)
+counter_local_exclusions,이 저장 파일에서만 제외
+fridge_header,냉장 · {0}
+slider_value,{0}: {1}
+counter_default_self_refilling_perfume,SYNC 자가 리필 신경 활성 향수
+sample_battery,배터리
+counter_result,올린 상품: {0}개 · 견적 {1} / 예산 {2} · 내림 {3}
+hotkeys_edit_help,게임 설정 → 키 설정에서 단축키를 바꿀 수 있습니다. ‘적용’을 누르면 모든 저장 파일에 공통으로 저장됩니다.
+option_relative,상대 최소값(%)
+counter_crime_limit,범죄 가치 한도
+hotkeys_title,단축키
+hotkeys_summary,보관소 정리: {0} · 보관소 설정: {1} · 판매대에 상품 올리기: {2}
+counter_shared_exclusions,판매대 제외 목록 · 모든 저장 파일
+limited_purpose,{0}(카테고리 제한)
+restock_min,최소 재입고 점수(0 = 꺼짐)
+option_low,낮은 승수 제한(0 = 무제한)
+pack_input_purpose,창이 열려 있는 동안 하나의 레시피 배치를 채우십시오.
+pawned,전당포
+storage_hidden,숨겨진 저장소
+counter_default_neuroactive_perfume,싱크 뉴로액티브 향수
+counter_default_pheromone_perfume,L'ESSENCE 페로몬 향수
+counter_finished_wine,와인병(완제품 와인)
 processing_title,가공 · 재료 자동 보충
+sample_tape,테이프
+sample_box,가정용 보관함
+counter_add_hypertech_exclusion,모든 하이퍼테크 항목 제외
+counter_round_down_auto,반올림 한도 자동 설정
+option_high,높은 승수 제한(0 = 무제한)
+purpose_many,{0}개 이상({1}개 카테고리)
+counter_pick_include,＋ 판매대에 올릴 상품 선택
+category_clear_limits,카테고리 제한 지우기
+counter_crime_current,보안 기록의 현재 범죄 가치: {0}
+option_min,최소 한계 점수
+counter_default_turbo_booster_adv,고급 터보 부스터
+purpose_items,{0} 선택한 항목 유형
+counter_allow_stock,상품 올리기 허용
+counter_key,판매대에 상품 올리기
+counter_stock_categories,판매대에 올릴 수 있는 상품

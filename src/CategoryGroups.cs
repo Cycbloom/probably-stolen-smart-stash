@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -20,12 +21,43 @@ namespace SmartStash
             new CategoryGroup("category_medical", "MEDICAL", "MEDICAL_TOOL"),
             new CategoryGroup("category_materials", "MATERIAL", "BASIC_MATERIAL", "REFINED_MATERIAL"),
             new CategoryGroup("category_tools", "TOOL"),
-            new CategoryGroup("category_weapons", "WEAPON", "MELEE_WEAPON", "FIREARM", "AMMUNITION", "MUNITION", "GUN_MOD", "ARMOR"),
+            new CategoryGroup("category_weapons", "WEAPON", "MELEE_WEAPON", "FIREARM", "AMMUNITION", "MUNITION", "GUN_MOD", "ARMOR", "SECURITY_SUPPLY"),
             new CategoryGroup("category_modules", "MODULE", "NODE", "HYDROPONIC_MODULE", "ALARM_MODULE", "PRINTER_MODULE", "EVAPORATOR_MODULE"),
             new CategoryGroup("category_power", "ENERGY_CELL"),
             new CategoryGroup("category_documents", "DOCUMENT"),
             new CategoryGroup("category_cards", "ACCESS_CARD")
         };
+        internal static string TagName(string type)
+        {
+            if (type == "PAWN_TICKET_ID") return Loc.Get("pawned");
+            string name = TypeHelper.GetTypeDisplayName(type);
+            return string.IsNullOrEmpty(name) || name.StartsWith("type_", StringComparison.Ordinal) ? type : name;
+        }
+        internal static IEnumerable<string> AllKnownTags()
+        {
+            var listed = TypeHelper.ALL_TYPES_LIST ?? new List<string>();
+            return listed.Concat(new[] { "PAWN_TICKET_ID" }).Distinct(StringComparer.Ordinal);
+        }
+        internal static List<string> OtherTags()
+        {
+            var grouped = new HashSet<string>(All.SelectMany(c => c.Tags), StringComparer.Ordinal);
+            return AllKnownTags().Where(t => !grouped.Contains(t)).OrderBy(t => t, StringComparer.Ordinal).ToList();
+        }
+        internal static List<string> ItemTags(GameItem item)
+        {
+            var types = new List<string>();
+            if (item == null) return types;
+            var itemTypes = item.GetGameItemType();
+            if (itemTypes != null)
+                foreach (string type in itemTypes)
+                    if (!string.IsNullOrEmpty(type) && !types.Contains(type)) types.Add(type);
+            var dict = item.modifiedState != null ? item.modifiedState.dict : item.state != null ? item.state.dict : null;
+            if (dict != null)
+                foreach (var pair in dict)
+                    if (pair.Value != null && (pair.Value.IsEnabled() || pair.Key == "PAWN_TICKET_ID") && !types.Contains(pair.Key))
+                        types.Add(pair.Key);
+            return types;
+        }
         internal static HashSet<string> Selected(Rule rule)
         {
             var root = rule.Input ? AreaFilters.Simple(rule.Positive) : null;

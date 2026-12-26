@@ -6,7 +6,7 @@ access_put_only,Put In only
 access_take_only,Take Out only
 all_areas,‹ All Areas
 area_last_run,Last sort: {0}
-area_title,Smart Stash · Storage Areas
+area_title,Smart Stash & Stock · Storage Areas
 areas_header,Choose storage areas
 areas_help,Set Put In and Take Out separately. Special areas have defaults. Ordinary containers start inactive. Your settings take priority.
 back_to_area,‹ Area Settings
@@ -28,7 +28,56 @@ category_storage,Containers
 category_tile,{0}\n{1}/{2} tags
 category_tools,Tools
 category_weapons,Weapons & Ammo
-crate_help,Unlocked supply crates allow Take Out by default. Sorting moves contents to eligible areas. You can turn Take Out off here.
+counter_bargain_unsupported,Stock manually for this type of bargain.
+counter_crime_current,Current crime value in the Security Record: {0}
+counter_crime_help,"Prioritize clean stock, then contraband, with stolen goods last. Use 0 to skip all contraband and stolen goods. The limit includes the current Security Record plus projected contraband and fencing value on the counter."
+counter_crime_invalid,Enter a whole number of 0 or more.
+counter_crime_limit,Crime Value Limit
+counter_crime_saved,Crime value limit saved: {0}
+counter_key,Stock Counter
+counter_allow_stock,Allow Stocking
+counter_by_demand,Follow Customer Demand
+counter_area_help,{0} stocks for the current customer. Enable Allow Taking Out to let {1} return goods to storage.
+counter_default_wine_bottle,Wine Bottle (Unfinished)
+counter_default_neuroactive_perfume,SYNC Neuroactive Perfume
+counter_default_pheromone_perfume,L’ESSENCE Pheromone Perfume
+counter_default_self_refilling_perfume,SYNC Self-Refilling Neuroactive Perfume
+counter_exclude_hypertech,Hypertech Items
+counter_add_hypertech_exclusion,Exclude All Hypertech Items
+counter_finished_wine,Wine Bottle (Finished Wine)
+counter_default_turbo_booster_adv,Advanced Turbo Booster
+counter_default_yeast_bioreactor,Yeast Bioreactor
+counter_shared_exclusions,Excluded Stock · All Saves
+counter_shared_exclusions_count,Excluded across saves: {0}
+counter_shared_exclusions_help,Click goods on the counter or in storage while picking. Click an entry below to remove it.
+counter_local_exclusions,Item exclusions in this save
+counter_stock_paused,{0} stocking is paused. You can still edit the filters below.
+counter_stock_categories,What can R stock?
+counter_clear_selection,Follow Customer Demand
+counter_exclude_help,Excluded goods are skipped even if the customer wants them or they match a selected category.
+counter_filter_help,"Choose categories or individual items. With no selection, R follows customer demand."
+counter_pick_include,＋ Pick Items to Stock
+counter_key_help,"With the trade tablet open, press {0} once to stock within budget or twice quickly to allow a small round-down. Confirm sales yourself."
+counter_close_settings,Close Smart Stash & Stock settings before pressing the stocking key.
+counter_open_tablet,Open the trade tablet to stock for a customer.
+counter_trade_locked,Stocking is paused while the current trade is locked.
+counter_need_buyer,Stocking requires an active buying customer.
+counter_need_budget,The current buyer has no usable budget for automatic stocking.
+counter_unavailable,The back counter cannot currently accept stock.
+counter_disabled,Allow Stocking is off for the back counter.
+counter_quote_over_budget,The current counter quote ({0}) already exceeds this buyer’s budget ({1}).
+counter_variety_duplicate,Remove duplicate counter items before stocking for a variety buyer.
+counter_no_candidate,No eligible stock was found in storage with Allow Taking Out enabled.
+counter_no_stock,No suitable stock fits the counter and the current budget.
+counter_result,Stocked {0} · Quote {1} / budget {2} · Round-down {3}
+counter_return_failed,The counter quote changed and some stock could not be returned. Check the counter before selling.
+counter_round_down_auto,Automatically Set Round-Down Limit
+counter_round_down_auto_help,"Uses 5% of the current budget, rounded down, with a minimum of 1 and a maximum of 10 credits. Applies only when you press {0} twice quickly."
+counter_round_down_credits,Manual Round-Down Limit (Credits)
+counter_round_down_help,Used when automatic calculation is off. Enter 0 to stay within budget when you press {0} twice quickly.
+counter_round_down_invalid,Enter a whole number of 0 or more.
+counter_round_down_saved,Round-down limit saved: {0}
+crate_help,Unlocked supply crates allow Take Out by default. Press {0} to sort their contents. You can turn Take Out off here.
 current_purpose,Current settings: {0}
 custom_preserved,Your custom rule is saved. Choose a category above to replace it.
 done,Done
@@ -42,7 +91,7 @@ excluded_categories,Excluded Categories
 filter_description,Description contains “{0}”
 fridge_bonus_help,The powered fridge accepts eligible items and applies the bonus during normal processing.
 fridge_bonus_toggle,Bonus-Eligible Items Only
-fridge_both,"Sorting supplies finished stock first, then refills the fridge. Excess stock stays cold when vending is full, unpowered or at its limit."
+fridge_both,"Press {0} to supply finished stock first, then refill the fridge. Excess stock stays cold when vending is full, unpowered or at its limit."
 fridge_chill,Fridge
 fridge_chill_help,"Chill drinks and eligible bottled or ration water. Nudka goes in the freezer first, then the fridge if the freezer is full."
 fridge_freeze,Freezer
@@ -54,10 +103,13 @@ fridge_purpose,{0} · Bonus-eligible only
 fridge_put_only,Put In refills this compartment. Enable Take Out to supply finished stock as well.
 fridge_take_only,Take Out supplies finished stock as needed and keeps the rest cold. Enable Put In to refill the fridge.
 inactive_areas,Inactive areas · Select an area to allow transfers
-key_config,Configure key
-key_config_help,Defaults to backtick. Use it to configure the targeted storage area.
-key_sort,Sort key
+key_config,Open Stash & Stock Settings
+key_config_help,Default key: ` (usually below Esc and to the left of 1).
+key_sort,Sort Storage
 key_sort_help,Defaults to Tab. Change it in the game's key bindings.
+hotkeys_title,Shortcuts
+hotkeys_summary,Sort storage: {0} · Configure storage: {1} · Stock counter: {2}
+hotkeys_edit_help,Rebind these shortcuts under Game Settings → Key Bindings. Apply to save them for all saves.
 last_result,Last Sort
 limited_purpose,{0} (categories limited)
 machine_ingredients,Brewing Ingredients
@@ -66,7 +118,7 @@ machine_module,Module Slots
 machine_output,Output
 machine_power,Power Slots
 machine_trap,Bait Slot
-menu_config,Configure Smart Stash
+menu_config,Configure Smart Stash & Stock
 misc,Miscellaneous
 mousetrap_detail,"When Put In (refill) is enabled, empty traps take 1 processed cheese first. Other foods and animals are never placed into traps."
 mousetrap_help,"Refills empty traps with 1 processed cheese. When Take Out (caught items) is enabled, cheese bait stays in active traps while caught rats are sorted out."
@@ -74,7 +126,7 @@ mousetrap_purpose,Refill processed cheese
 mousetrap_sources,"Draws processed cheese from areas allowing Take Out, even if already stored with food."
 mousetrap_title,Mouse Trap · Bait with Cheese
 no_exclusions,No excluded items
-option_config,Configure Smart Stash
+option_config,Configure Smart Stash & Stock
 option_config_help,"Point at storage to set transfer permissions and categories. With no target, this opens the overview."
 option_high,High multiplier limit (0 = unlimited)
 option_limits_help,Score = price × category multiplier × 0.5 per identical unit already stocked. Default limits are 1 for multipliers up to 0.5 and 2 otherwise. The higher minimum score applies. Saved per run.
@@ -83,9 +135,22 @@ option_min,Minimum marginal score
 option_relative,Relative minimum (%)
 option_sort_help,Sort the current area. Transfers are paused while One-Key Stash is enabled.
 option_vending,Restock vending by value
-option_vending_help,Controls vending restock during Smart Stash sorting.
-option_vending_title,Smart Stash · Vending Restock
+option_vending_help,Controls vending restock during Smart Stash & Stock sorting.
+option_vending_title,Smart Stash & Stock · Vending Restock
 other_tags,Other Tags
+pack_auto_on,Turn off the machine’s Auto Pack setting before staging a batch.
+pack_input,Packing Input
+pack_input_help,"Turn off Auto Pack on the machine. With the machine window open, press {0} to stage one batch from storage that allows Take Out. Then press Pack on the machine."
+pack_input_purpose,Fill one recipe batch while the window is open
+pack_input_unavailable,Packing input is unavailable or does not allow Put In.
+pack_loaded,Moved {0} units into the packing machine. Check the input and press Pack.
+pack_no_batch,No eligible storage area can supply the rest of a fixed-count batch.
+pack_output_help,"After packing, press {0} with the machine window open to collect the finished packs. They go back to the source if it allows Put In, or to another matching area if needed."
+pack_ready,One batch is ready. Press Pack on the machine.
+pack_recipes_missing,Artisan Workshop recipes are unavailable.
+pack_result_waiting,Finished packs stayed in the machine. Check Take Out and storage space.
+pack_returned,Moved {0} finished packs into storage.
+pack_window_closed,The packing machine window closed. Transfers stopped.
 pawned,Pawned
 pick_exclude,＋ Pick Items to Exclude
 pick_help,Drag the window aside. Left-click items to select them and right-click to finish.
@@ -202,10 +267,10 @@ run_area_moved,Moved out: {0}
 run_area_not_source,This area was not used as a source
 run_area_remaining,"Moved out: {0}, remaining: {1}"
 run_cancelled,Sort cancelled. Run the preview again.
-run_legacy,Disable One-Key Stash and its companion patches before sorting with Smart Stash.
+run_legacy,Disable One-Key Stash and its companion patches before sorting with Smart Stash & Stock.
 run_moved,Moved: {0}. Left in place: {1}.
 run_never,No sort has run yet.
-run_no_sources,No available area allows Take Out. Open Smart Stash settings to configure transfers.
+run_no_sources,No available area allows Take Out. Open Smart Stash & Stock settings to configure transfers.
 run_no_targets,No eligible area allows Put In. Items stayed where they were.
 run_predicted,Estimated to move: {0}. Remaining in place: {1}.
 run_waiting,Calculating…
@@ -236,5 +301,5 @@ take_out,Take Out
 take_out_caught,Take Out (caught items)
 take_out_finished,Take Out (finished stock)
 take_out_unavailable,Take Out (unavailable here)
-title,Smart Stash
+title,Smart Stash & Stock
 vending_purpose,Vending · {0}

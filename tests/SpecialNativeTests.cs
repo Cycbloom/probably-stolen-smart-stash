@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
 using SmartStash;
@@ -94,6 +95,54 @@ internal static class SpecialNativeTests
             Check(!disabled.Insert && !disabled.Remove && !AreaPolicy.CanTarget(disabled, false, false, true, true), "disabling restock persists and removes vending target");
             Storage.SaveAccess(chill, new AreaAccess { Insert = true });
             Check(Storage.Access(chill).Insert && testStore.modData.Count == 1, "re-enabling same vending area updates stable action key rather than creating another record");
+
+            var rule = new Rule();
+            AreaFilters.SetPurpose(rule, "FOOD");
+            rule.Reject = new FilterNode();
+            rule.Reject.AddItem("custom_item");
+            string key = Storage.Key(chill);
+            int previousEntries = testStore.modData.Count;
+            var previewRule = new Rule();
+            Vending.SeedExclusions(chill, key, previewRule, preview: true);
+            Check(testStore.modData.Count == previousEntries &&
+                previewRule.Negative.Matches(new FilterFacts { Id = "gamblers_coin" }),
+                "vending preview applies defaults without writing to the save");
+            Vending.SeedExclusions(chill, key, rule);
+            var persisted = Storage.Read(chill);
+            var coin = new FilterFacts { Id = "gamblers_coin" };
+            var lottery = new FilterFacts { Id = "lottery_ticket", Types = new List<string> { "LOTTERY" } };
+            var document = new FilterFacts { Id = "manual", Types = new List<string> { "DOCUMENT" } };
+            Check(persisted.Input && persisted.Positive.Matches(new FilterFacts { Types = new List<string> { "FOOD" } }) &&
+                persisted.Negative.Matches(new FilterFacts { Id = "custom_item" }),
+                "vending defaults preserve existing selected categories and exclusions");
+            Check(persisted.Negative.Matches(coin) && persisted.Negative.Matches(lottery) && persisted.Negative.Matches(document),
+                "vending defaults exclude the gambler's coin, lottery and documents");
+            Check(new[] { "lottery_ticket_old", "scratcher", "scratcher_stack" }
+                .All(id => persisted.Negative.Matches(new FilterFacts { Id = id })),
+                "old tickets and scratchers stay excluded even without the lottery or document categories");
+            var card = new FilterFacts { Id = "card", Types = new List<string> { "ACCESS_CARD" } };
+            var tool = Item("standard_tool", "TOOL");
+            var toolTypes = new List<string> { "TOOL" };
+            Vending.AddStockTags(tool, toolTypes);
+            Check(!persisted.Negative.Matches(new FilterFacts { Id = tool.identifier, Types = toolTypes }),
+                "ordinary tools remain eligible for vending under the new defaults");
+            tool.modifiedState.dict.Add("HYPERTECH_CHARGE_RATE_TAG", new TagState("HYPERTECH_CHARGE_RATE_TAG", "Charge rate") { valueEnabled = true });
+            Vending.AddStockTags(tool, toolTypes);
+            Check(persisted.Negative.Matches(card) && persisted.Negative.Matches(new FilterFacts { Id = tool.identifier, Types = toolTypes }) &&
+                SharedStockExclusions.TradeSupplies.All(id => persisted.Negative.Matches(new FilterFacts { Id = id })),
+                "vending defaults exclude access cards, hypertech equipment, the bioreactor, and all trade perfumes");
+
+            persisted.Reject.Children.RemoveAll(n => n.Value == "gamblers_coin");
+            Storage.Save(chill, persisted);
+            persisted = Storage.Read(chill);
+            Vending.SeedExclusions(chill, key, persisted);
+            Check(!persisted.Negative.Matches(coin) && persisted.Negative.Matches(lottery),
+                "removing a default exclusion stays effective after reading the same vending rule again");
+
+            ModHelper.SetModDataBool(Core.Id, "vending_exclusions_v2:" + key, false);
+            Vending.SeedExclusions(chill, key, persisted);
+            Check(!persisted.Negative.Matches(coin) && persisted.Negative.Matches(card),
+                "upgrading an old vending rule does not restore earlier defaults the player removed");
         }
         finally { storeField.SetValue(null, previousStore); Storage.Revision = previousRevision; }
         Check(Storage.IsContainerBody(Item("bag", "STORAGE")) && Storage.IsContainerBody(Item("machine", "MACHINE")), "container infrastructure remains protected even when its actions are disabled");
@@ -123,6 +172,14 @@ internal static class SpecialNativeTests
         Check(MachineAreas.Input(inventories[3]) && MachineAreas.Label(MachineAreas.Role(inventories[3])) == "machine_ingredients", "native ingredients role is processing even when owner is a household wine bottle rather than MACHINE");
         Check(!Storage.RemoveSupported(inventories[3]) && !Storage.RemoveSupported(inventories[1]), "household processing containers cannot have their working ingredients drained");
         Check(!MachineAreas.Input(inventories[0]) && !MachineAreas.Input(inventories[2]), "processing recognition leaves module and output bays out of refill priority");
+        panels[1].role = "storage";
+        Set(furnace, "<identifier>k__BackingField", PackingMachine.ItemId);
+        Check(PackingMachine.Section(inventories[1]) == "storage" && PackingMachine.Section(inventories[2]) == "output",
+            "Artisan Workshop's native machinery row separates its storage-role input from its output");
+        Check(inventories.All(PackingMachine.Contains), "ordinary routing ignores every compartment of an Artisan packing machine");
+        Set(furnace, "<identifier>k__BackingField", "unrelated_machine");
+        Check(!inventories.Any(PackingMachine.Contains) && PackingMachine.Section(inventories[1]) == "",
+            "a different machine with the same panel role does not activate Artisan compatibility");
         var menu = (GridPixelElement)FormatterServices.GetUninitializedObject(typeof(GridPixelElement));
         Field(menu, typeof(GridPixelElement), "gridWidth", 1); Field(menu, typeof(GridPixelElement), "gridHeight", 3);
         var originalRows = new PixelElement[] {
@@ -218,6 +275,7 @@ internal static class SpecialNativeTests
             Check(Storage.OpenedSupplyCrate(woodenGrid) && woodenInitial.Remove && !woodenInitial.Insert && testStore.modData.Count == modDataBeforeWooden,
                 "unlocked scavenging wooden crate (SUPPLY_CRATE without lock tag) defaults to take-only without writing a choice");
             Check(Storage.IsContainerBody(woodenCrate), "unlocked scavenging wooden crate body remains protected");
+
             var ordinary = Item("ordinary-box", "STORAGE"); Field(grid, typeof(GameInventory), "<parent>k__BackingField", ordinary);
             Check(!Storage.OpenedSupplyCrate(grid), "ordinary storage does not inherit supply crate defaults");
         }

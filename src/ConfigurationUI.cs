@@ -23,6 +23,7 @@ namespace SmartStash
         private static string view;
         private static bool moreTypes, picking, tooltipDisabled, smoke, renderPending;
         private static FilterNode pickGroup;
+        private static GameItem pendingPick;
         private static bool pickProtected;
         private static int pickFrame;
         private static EmporiumEntry owner;
@@ -53,9 +54,14 @@ namespace SmartStash
             window = b.GetWindow();
             b.SetSize(900, 730).Center().SetDraggable(true).SetCloseOnEscape(true).OnClose(Clear);
             b.BeginScrollFlexible(0).BeginColumn(10, TextAnchor.UpperLeft); host = b.CurrentContainer; b.End().End();
-            b.AddLabel(Loc.Get("status_help", Settings.ConfigKey, Settings.StashKey), "status"); status = b.Last; status.SetTextColor(Muted);
+            b.AddLabel(Loc.Get("status_help", Settings.ConfigKeyName, Settings.StashKeyName), "status"); status = b.Last; status.SetTextColor(Muted);
             b.BeginRow(10, TextAnchor.MiddleCenter);
             b.AddButton(Loc.Get("sort_all"), () => { if (!smoke) Runner.Start(); }); ButtonStyle(b.Last, 220, 38);
+            var counter = entries.FirstOrDefault(e => Storage.IsSalesCounter(e.Grid));
+            if (counter != null)
+            {
+                b.AddButton(Loc.Get("counter_key"), () => OpenArea(counter)); ButtonStyle(b.Last, 200, 38);
+            }
             b.AddButton(Loc.Get("done"), Close); ButtonStyle(b.Last, 160, 38); b.End();
             b.Show(); Render();
         }
@@ -66,11 +72,23 @@ namespace SmartStash
             var b = new CustomUIBuilder(CustomUIManager.Instance, window, host);
             if (view == "protect") Protection(b);
             else if (view == "result") Results(b);
+            else if (view == "counter-exclusions") CounterExclusions(b);
             else if (view == "area" && selected != null) Area(b);
             else Areas(b);
             foreach (var label in host.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
                 if (label.fontSize < 16) label.fontSize = 16;
             CustomUIBuilder.RebuildLayout(host);
+        }
+        private static void CounterOptions(CustomUIBuilder b)
+        {
+            b.AddHeader(Loc.Get("counter_key"));
+            b.AddLabel(Loc.Get("counter_key_help", Settings.CounterKeyName));
+            if (smoke) return;
+
+            long total = PlayerStore.Instance.secData?.GetTotalCrimeValue() ?? 0;
+            b.AddLabel(Loc.Get("counter_crime_current", total));
+            CounterLimitFields.Add(b, Settings.CounterCrimeKey, message => status?.SetText(message));
+            CounterLimitFields.Add(b, Settings.CounterRoundDownAutoKey, message => status?.SetText(message));
         }
         private static void ButtonStyle(CustomUIElement element, float width, float height)
         {
@@ -105,18 +123,33 @@ namespace SmartStash
         private static void AreaCard(CustomUIBuilder b, InventoryEntry entry)
         {
             string purpose = Purpose(entry);
-            b.AddButton(entry.Name + "\n" + entry.Access.Label + (entry.Access.Insert ? "\n" + purpose : ""), () => { selected = entry; moreTypes = false; view = "area"; Render(); });
+            b.AddButton(entry.Name + "\n" + AccessLabel(entry) + (entry.Access.Insert ? "\n" + purpose : ""), () => OpenArea(entry));
             b.Last.SetTextColor(entry.Access.Insert || entry.Access.Remove ? Accent : Muted);
+        }
+        private static void OpenArea(InventoryEntry entry)
+        {
+            StopPick(); selected = entry; moreTypes = false; view = "area"; Render();
+        }
+        private static string AccessLabel(InventoryEntry entry)
+        {
+            if (!Storage.IsSalesCounter(entry.Grid) || !entry.Access.Insert) return entry.Access.Label;
+            string stock = Loc.Get("counter_allow_stock");
+            return entry.Access.Remove ? stock + " · " + Loc.Get("take_out") : stock;
         }
         private static string Purpose(InventoryEntry entry)
         {
+            if (Storage.IsSalesCounter(entry.Grid))
+                return CounterStocking.HasSelection(entry.Rule) ? AreaFilters.Purpose(entry.Rule, TypeName) : Loc.Get("counter_by_demand");
             if (!smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null)
                 return WithCategoryLimit(entry, Loc.Get("vending_purpose", Loc.Get(entry.Access.Insert ? "restock_yield" : "restock_paused")));
             if (!entry.Access.Insert) return entry.Access.Label;
             if (!smoke && entry.Grid != null)
             {
                 if (Fridge.Smart(entry.Grid)) return WithCategoryLimit(entry, Loc.Get("fridge_purpose", Fridge.Name(Fridge.Zone(entry.Grid))));
-                if (MachineAreas.MouseTrap(entry.Grid)) return entry.Rule.Input ? AreaFilters.Purpose(entry.Rule, TypeName) : Loc.Get("mousetrap_purpose");
+                if (PackingMachine.Section(entry.Grid) == "storage")
+                    return WithCategoryLimit(entry, Loc.Get("pack_input_purpose"));
+                if (MachineAreas.MouseTrap(entry.Grid))
+                    return entry.Rule.Input ? AreaFilters.Purpose(entry.Rule, TypeName) : Loc.Get("mousetrap_purpose");
                 if (MachineAreas.Input(entry.Grid)) return Loc.Get("processing_purpose", entry.Rule.Input ? AreaFilters.Purpose(entry.Rule, TypeName) : Loc.Get("processing_default"));
             }
             return AreaFilters.Purpose(entry.Rule, TypeName);
@@ -131,15 +164,21 @@ namespace SmartStash
             Rule rule = entry.Rule;
             b.BeginRow(10, TextAnchor.MiddleLeft).AddButton(Loc.Get("all_areas"), () => { StopPick(); view = "areas"; Render(); }); ButtonStyle(b.Last, 160, 34);
             b.AddHeader(entry.Name); b.End();
+            bool counter = Storage.IsSalesCounter(entry.Grid);
             bool fridge = !smoke && Fridge.Zone(entry.Grid) != ColdZone.None;
             bool machine = !smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null;
+            string packingSection = smoke ? "" : PackingMachine.Section(entry.Grid);
+            bool packingInput = packingSection == "storage";
+            bool packingOutput = packingSection == "output";
             bool processing = !smoke && entry.Grid != null && MachineAreas.Input(entry.Grid);
             bool mouseTrap = !smoke && entry.Grid != null && MachineAreas.MouseTrap(entry.Grid);
-            if (!smoke && Storage.OpenedSupplyCrate(entry.Grid)) b.AddLabel(Loc.Get("crate_help"));
+            if (!smoke && Storage.OpenedSupplyCrate(entry.Grid)) b.AddLabel(Loc.Get("crate_help", Settings.StashKeyName));
             if (fridge) b.AddLabel(Loc.Get("fridge_help"));
             if (mouseTrap) b.AddLabel(Loc.Get("mousetrap_help"));
+            if (packingInput) b.AddLabel(Loc.Get("pack_input_help", Settings.StashKeyName));
+            if (packingOutput) b.AddLabel(Loc.Get("pack_output_help", Settings.StashKeyName));
             b.BeginRow(20, TextAnchor.MiddleLeft);
-            b.AddToggle(machine ? Loc.Get("put_in_restock") : fridge || processing ? Loc.Get("put_in_refill") : Loc.Get("put_in"), entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
+            if (!packingOutput) b.AddToggle(counter ? Loc.Get("counter_allow_stock") : machine ? Loc.Get("put_in_restock") : fridge || processing || packingInput ? Loc.Get("put_in_refill") : Loc.Get("put_in"), entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
             bool removeSupported = smoke || Storage.RemoveSupported(entry.Grid);
             b.AddToggle(removeSupported ? (fridge ? Loc.Get("take_out_finished") : mouseTrap ? Loc.Get("take_out_caught") : Loc.Get("take_out")) : Loc.Get("take_out_unavailable"), removeSupported && entry.Access.Remove, on => { StopPick(); entry.Access.Remove = on; PersistAccess(); });
             if (!removeSupported) b.Last.SetInteractable(false);
@@ -148,14 +187,19 @@ namespace SmartStash
             var last = Runner.Report;
             if (!smoke && last != null && last.Complete && last.Save == save && last.Scene == owner && last.InStore == Storage.InStore)
             { b.AddLabel(Loc.Get("area_last_run", Runner.AreaStatus(last, entry.Key))); b.Last.SetTextColor(Muted); }
-            if (!entry.Access.Insert && !machine)
+            if (counter)
+            {
+                b.AddLabel(entry.Access.Insert ? Loc.Get("counter_area_help", Settings.CounterKeyName, Settings.StashKeyName) : Loc.Get("counter_stock_paused", Settings.CounterKeyName)); b.Last.SetTextColor(Muted);
+            }
+            if (packingOutput) return;
+            if (!entry.Access.Insert && !machine && !counter)
             {
                 b.AddLabel(Loc.Get("put_in_off")); b.Last.SetTextColor(Muted);
                 if (entry.Access.Remove) b.AddLabel(!smoke && Fridge.Smart(entry.Grid) ? Loc.Get("fridge_take_only") : Loc.Get("take_only"));
                 return;
             }
             ColdZone zone = !smoke && entry.Grid != null ? Fridge.Zone(entry.Grid) : ColdZone.None;
-            bool special = machine || processing || zone != ColdZone.None;
+            bool special = machine || processing || packingInput || zone != ColdZone.None;
             b.BeginRow(14, TextAnchor.UpperLeft);
             b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
             if (machine) VendingOptions(b);
@@ -186,17 +230,25 @@ namespace SmartStash
             }
             if (!special || rule.Input)
             {
-            b.AddHeader(machine ? Loc.Get("sell_categories") : Loc.Get("accept_categories"));
-            b.AddLabel(Loc.Get("category_help")); b.Last.SetTextColor(Muted);
+            b.AddHeader(counter ? Loc.Get("counter_stock_categories") : machine ? Loc.Get("sell_categories") : Loc.Get("accept_categories"));
+            b.AddLabel(Loc.Get(counter ? "counter_filter_help" : "category_help")); b.Last.SetTextColor(Muted);
             b.BeginGrid(3, 160, 72, 8);
             foreach (var category in CategoryGroups.All) CategoryTile(b, category);
             b.End();
             b.BeginRow(8, TextAnchor.MiddleLeft);
             b.AddButton(moreTypes ? Loc.Get("tags_hide") : Loc.Get("tags_show"), () => { moreTypes = !moreTypes; Render(); }); ButtonStyle(b.Last, 150, 32);
-            if (!special)
+            if (!special && !counter)
             {
                 b.AddButton(Loc.Get("misc"), () => { AreaFilters.SetPurpose(rule, "*"); Persist(); Render(); }); ButtonStyle(b.Last, 150, 32);
                 b.AddButton(Loc.Get("purpose_clear"), () => { rule.Input = false; rule.Output = false; if (!smoke && Storage.Fallback == entry.Key) Storage.Fallback = ""; Persist(); Render(); }); ButtonStyle(b.Last, 150, 32);
+            }
+            if (counter && CounterStocking.HasSelection(rule))
+            {
+                b.AddButton(Loc.Get("counter_clear_selection"), () =>
+                {
+                    StopPick(); rule.Receive = new FilterNode(); rule.Input = false; rule.Output = false;
+                    Persist(); Render();
+                }); ButtonStyle(b.Last, 200, 32);
             }
             b.End();
             if (moreTypes)
@@ -208,35 +260,43 @@ namespace SmartStash
                     foreach (string tag in category.Tags) PurposeTile(b, tag, TypeName(tag));
                     b.End();
                 }
-                var grouped = new HashSet<string>(CategoryGroups.All.SelectMany(c => c.Tags));
                 b.AddHeader(Loc.Get("other_tags"));
                 b.BeginGrid(3, 160, 46, 7);
-                foreach (string type in TypeHelper.ALL_TYPES_LIST.Concat(new[] { "PAWN_TICKET_ID" }).Distinct().Where(t => !grouped.Contains(t)).OrderBy(TypeName, StringComparer.Ordinal)) PurposeTile(b, type, TypeName(type));
+                foreach (string type in CategoryGroups.OtherTags().OrderBy(TypeName, StringComparer.Ordinal)) PurposeTile(b, type, TypeName(type));
                 b.End();
             }
             FilterNode receive = AreaFilters.Simple(rule.Positive);
-            if (receive != null) rule.Receive = receive;
+            if (receive != null && (!counter || rule.Input)) rule.Receive = receive;
             if (rule.Input && receive == null)
             {
                 b.AddLabel(Loc.Get("custom_preserved")); b.Last.SetTextColor(Muted);
             }
             else
             {
-                b.AddButton(picking && !pickProtected && pickGroup == rule.Receive ? Loc.Get("pick_stop") : Loc.Get("pick_include"), () =>
+                b.AddButton(picking && !pickProtected && pickGroup == rule.Receive ? Loc.Get("pick_stop") : Loc.Get(counter ? "counter_pick_include" : "pick_include"), () =>
                 {
-                    if (rule.Receive == null || AreaFilters.Simple(rule.Receive) == null) rule.Receive = new FilterNode();
+                    if ((counter && !rule.Input) || rule.Receive == null || AreaFilters.Simple(rule.Receive) == null) rule.Receive = new FilterNode();
                     else rule.Receive = AreaFilters.Simple(rule.Receive);
                     rule.Receive.Kind = "any";
                     rule.Input = true; rule.Output = false; TogglePick(rule.Receive, false);
                 });
                 ButtonStyle(b.Last, 440, 34);
-                if (receive != null) ItemList(b, receive, rule.Receive, false);
+                if (receive != null && (!counter || rule.Input)) ItemList(b, receive, false);
             }
             }
             b.End();
             b.BeginPanel(270, -1, TextAnchor.UpperLeft, 12, 10, "exclude");
-            b.AddHeader(machine ? Loc.Get("exclude_sell") : Loc.Get("exclude_title"));
-            b.AddLabel(Loc.Get("exclude_help")); b.Last.SetTextColor(Muted);
+            b.AddHeader(machine || counter ? Loc.Get("exclude_sell") : Loc.Get("exclude_title"));
+            b.AddLabel(Loc.Get(counter ? "counter_exclude_help" : "exclude_help")); b.Last.SetTextColor(Muted);
+            if (counter)
+            {
+                b.AddButton(Loc.Get("pick_exclude"), () =>
+                {
+                    StopPick(); view = "counter-exclusions"; TogglePick(null, false);
+                });
+                ButtonStyle(b.Last, 230, 36);
+                b.AddLabel(Loc.Get("counter_shared_exclusions_count", SharedStockExclusions.Read().Count)); b.Last.SetTextColor(Muted);
+            }
             FilterNode reject = AreaFilters.Simple(rule.Negative);
             if (reject != null && reject.Kind == "all" && reject.Children.Count == 0) reject = null;
             if (reject == null)
@@ -247,14 +307,25 @@ namespace SmartStash
             else
             {
                 rule.Reject = reject;
-                b.AddButton(picking && pickGroup == rule.Reject ? Loc.Get("pick_stop") : Loc.Get("pick_exclude"), () => TogglePick(rule.Reject, false));
-                ButtonStyle(b.Last, 230, 36);
-                ItemList(b, reject, rule.Reject, true);
+                if (counter)
+                    ItemList(b, reject, true, includeExactItems: false);
+                else
+                {
+                    b.AddButton(picking && pickGroup == rule.Reject ? Loc.Get("pick_stop") : Loc.Get("pick_exclude"), () => TogglePick(rule.Reject, false));
+                    ButtonStyle(b.Last, 230, 36);
+                    ItemList(b, reject, true);
+                }
                 b.AddButton(Loc.Get("exclude_categories"), () => { view = "exclude-types"; ExclusionTypes(); });
                 ButtonStyle(b.Last, 230, 32);
             }
             b.End().End();
-            b.AddLabel(Loc.Get("routing_help")); b.Last.SetTextColor(Muted);
+            if (counter)
+            {
+                b.BeginPanel(790, -1, TextAnchor.UpperLeft, 12, 8, "counter_limits");
+                CounterOptions(b);
+                b.End();
+            }
+            else { b.AddLabel(Loc.Get("routing_help")); b.Last.SetTextColor(Muted); }
         }
         private static void PersistAccess()
         {
@@ -262,7 +333,7 @@ namespace SmartStash
             try
             {
                 if (!smoke) { Storage.SaveAccess(selected.Grid, selected.Access); selected.Access = Storage.Access(selected.Grid); }
-                status.SetText(Loc.Get("saved_area", selected.Name, selected.Access.Label));
+                status.SetText(Loc.Get("saved_area", selected.Name, AccessLabel(selected)));
             }
             catch (Exception e)
             {
@@ -333,7 +404,9 @@ namespace SmartStash
             b.AddButton(Loc.Get("back_to_area"), () => { view = "area"; Render(); });
             b.AddHeader(Loc.Get("excluded_categories"));
             b.BeginGrid(4, 190, 38, 6);
-            foreach (string type in TypeHelper.ALL_TYPES_LIST.Concat(new[] { "PAWN_TICKET_ID" }).Distinct().OrderBy(TypeName, StringComparer.Ordinal))
+            var tags = CategoryGroups.AllKnownTags();
+            if (Vending.Machine(selected.Grid) != null) tags = tags.Append(SharedStockExclusions.HypertechGroupKey);
+            foreach (string type in tags.OrderBy(TypeName, StringComparer.Ordinal))
             {
                 string t = type; var group = selected.Rule.Reject;
                 bool on = group.Children.Any(c => c.Kind == "type" && c.Value == t);
@@ -345,10 +418,57 @@ namespace SmartStash
             }
             b.End(); CustomUIBuilder.RebuildLayout(host);
         }
-        private static void ItemList(CustomUIBuilder b, FilterNode simple, FilterNode ownerNode, bool exclude)
+        private static void CounterExclusions(CustomUIBuilder b)
         {
-            var leaves = simple.Children.Where(c => c.Kind != "type" || exclude).ToList();
-            if (leaves.Count == 0) { if (exclude) b.AddLabel(Loc.Get("no_exclusions")); return; }
+            b.BeginRow(10, TextAnchor.MiddleLeft);
+            b.AddButton(Loc.Get("back_to_area"), () => { StopPick(); view = "area"; Render(); });
+            ButtonStyle(b.Last, 160, 34);
+            b.AddButton(Loc.Get(picking ? "pick_stop" : "pick_exclude"), () => TogglePick(null, false));
+            ButtonStyle(b.Last, 230, 34);
+            b.End();
+            b.AddHeader(Loc.Get("counter_shared_exclusions"));
+            b.AddLabel(Loc.Get("counter_shared_exclusions_help")); b.Last.SetTextColor(Muted);
+
+            var entries = SharedStockExclusions.Read();
+            if (!entries.ContainsKey(SharedStockExclusions.HypertechGroupKey))
+            {
+                b.AddButton(Loc.Get("counter_add_hypertech_exclusion"), () => { SharedStockExclusions.AddHypertechGroup(); Render(); });
+                ButtonStyle(b.Last, 240, 34);
+            }
+            if (entries.Count == 0) b.AddLabel(Loc.Get("no_exclusions"));
+            else
+            {
+                b.BeginGrid(4, 192, 58, 8);
+                foreach (var entry in entries.OrderBy(pair => pair.Value, StringComparer.CurrentCulture).ThenBy(pair => pair.Key, StringComparer.Ordinal))
+                {
+                    string id = entry.Key;
+                    string name = SharedStockExclusions.DisplayName(id, entry.Value);
+                    b.AddButton(name + "\n× " + Loc.Get("remove"), () => { SharedStockExclusions.Remove(id); Render(); });
+                }
+                b.End();
+            }
+
+            var local = AreaFilters.Simple(selected.Rule.Negative);
+            var localItems = local?.Children.Where(c => c.Kind == "item").ToList();
+            if (localItems == null || localItems.Count == 0) return;
+            b.AddHeader(Loc.Get("counter_local_exclusions"));
+            b.BeginGrid(4, 192, 58, 8);
+            foreach (var item in localItems)
+            {
+                string id = item.Value;
+                b.AddButton(Storage.ItemLabel(id) + "\n× " + Loc.Get("remove"), () =>
+                {
+                    local.Children.RemoveAll(c => c.Kind == "item" && c.Value == id);
+                    selected.Rule.Reject = local;
+                    Persist(); Render();
+                });
+            }
+            b.End();
+        }
+        private static void ItemList(CustomUIBuilder b, FilterNode simple, bool exclude, bool includeExactItems = true)
+        {
+            var leaves = simple.Children.Where(c => (c.Kind != "type" || exclude) && (c.Kind != "item" || includeExactItems)).ToList();
+            if (leaves.Count == 0) { if (exclude && includeExactItems) b.AddLabel(Loc.Get("no_exclusions")); return; }
             b.BeginGrid(exclude ? 1 : 2, exclude ? 210 : 230, 114, 7);
             foreach (var node in leaves)
             {
@@ -367,12 +487,15 @@ namespace SmartStash
             b.End();
         }
         private static string TypeName(string type)
-        { if (type == "PAWN_TICKET_ID") return Loc.Get("pawned"); string n = TypeHelper.GetTypeDisplayName(type); return string.IsNullOrEmpty(n) || n.StartsWith("type_", StringComparison.Ordinal) ? type : n; }
+        {
+            return type == SharedStockExclusions.HypertechGroupKey ? Loc.Get("counter_exclude_hypertech") : CategoryGroups.TagName(type);
+        }
         private static string ItemName(string id)
         {
             if (smoke) return Loc.Get(id == "battery" ? "sample_battery" : "sample_tape");
             var current = owner == null ? null : owner.GetAllItems().FirstOrDefault(i => i.identifier == id);
-            return current == null ? Storage.ItemLabel(id) : current.GetDisplayName(false) ?? id;
+            if (current != null) return current.GetDisplayName(false) ?? id;
+            return Vending.IsDefaultExcludedItem(id) ? LocHelper.GetLocalizedItem("item_" + id + "_name") : SharedStockExclusions.TradeSupplyName(id) ?? Storage.ItemLabel(id);
         }
         private static Sprite Icon(string id)
         {
@@ -418,9 +541,25 @@ namespace SmartStash
         }
         internal static void StopPick()
         {
-            picking = false; pickGroup = null; pickProtected = false;
+            picking = false; pickGroup = null; pickProtected = false; pendingPick = null;
             if (tooltipDisabled && ItemTooltipHandler.current != null) ItemTooltipHandler.current.Enable();
             tooltipDisabled = false; if (window != null) window.closeOnEscape = true;
+        }
+        internal static void QueuePick(GameItem item, Vector2 position)
+        {
+            if (IsOpen && Time.frameCount > pickFrame && !IsOverEditor(position)) pendingPick = item;
+        }
+        private static bool IsOverEditor(Vector2 position)
+        {
+            var rect = window.Rect;
+            var canvas = rect.GetComponentInParent<Canvas>();
+            var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            return RectTransformUtility.RectangleContainsScreenPoint(rect, position, camera);
+        }
+        private static bool CanPick(GameItem item)
+        {
+            return item != null && !string.IsNullOrEmpty(item.identifier) && GeneralHelper.IsItemEffectivelyOwned(item)
+                && (item.contentWindow == null || !item.contentWindow.isLocked);
         }
         internal static void Tick()
         {
@@ -429,20 +568,38 @@ namespace SmartStash
             if (renderPending) { renderPending = false; Render(); }
             if (smoke) return;
             if (!picking) return;
-            if (Input.GetKeyDown(KeyCode.Escape) || KeyBindHelper.GetKeyDown("secondary_click")) { StopPick(); Render(); return; }
+            if (Input.GetKeyDown(KeyCode.Escape) || KeyBindHelper.GetKeyDown(KeyBindHelper.SECONDARY_CLICK)) { StopPick(); Render(); return; }
             if (ItemTooltipHandler.current != null) ItemTooltipHandler.current.Disable();
-            if (Time.frameCount <= pickFrame || (StoreUIManager.Instance != null && StoreUIManager.Instance.hoveringStoreUI)) return;
-            var hit = RenderHandler.RaycastElement<GameItem>(Input.mousePosition, null);
-            bool valid = hit != null && !string.IsNullOrEmpty(hit.identifier) && GeneralHelper.IsItemEffectivelyOwned(hit) && (hit.contentWindow == null || !hit.contentWindow.isLocked);
-            status.SetText(valid ? Loc.Get("pick_item", hit.GetDisplayName(false)) : Loc.Get("pick_help"));
-            if (!valid || !Input.GetMouseButtonDown(0)) return;
-            Storage.RememberItem(hit);
-            if (pickProtected) { var list = Storage.ProtectedIds(); if (!list.Contains(hit.identifier)) list.Add(hit.identifier); Storage.SaveProtected(list); }
-            else if (pickGroup != null)
+            Vector2 pointer = Input.mousePosition;
+            var hover = IsOverEditor(pointer) ? null : ItemPickInput.HoveredItem(pointer);
+            status.SetText(CanPick(hover) ? Loc.Get("pick_item", hover.GetDisplayName(false)) : Loc.Get("pick_help"));
+
+            var item = pendingPick;
+            pendingPick = null;
+            if (!CanPick(item)) return;
+
+            if (view == "counter-exclusions")
             {
-                if (pickGroup.AddItem(hit.identifier)) Persist();
+                SharedStockExclusions.Add(item);
+                Render();
+                return;
             }
+
+            Storage.RememberItem(item);
+            if (pickProtected)
+            {
+                var list = Storage.ProtectedIds();
+                if (!list.Contains(item.identifier)) list.Add(item.identifier);
+                Storage.SaveProtected(list);
+            }
+            else if (pickGroup != null && pickGroup.AddItem(item.identifier)) Persist();
             Render();
+        }
+        internal static void HotkeysChanged()
+        {
+            if (!IsOpen) return;
+            status?.SetText(Loc.Get("status_help", Settings.ConfigKeyName, Settings.StashKeyName));
+            if (view != "exclude-types") renderPending = true;
         }
         internal static void ReportChanged() { if (IsOpen && view == "result") Render(); }
         internal static void Close() { StopPick(); var old = window; Clear(); if (old != null && old.IsAlive) old.Close(); }

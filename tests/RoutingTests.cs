@@ -42,7 +42,43 @@ internal static class RoutingTests
     { return Routing.Run(items, targets, s, options ?? new StockOptions()).ToList(); }
     internal static int RunAll()
     {
-        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); InitialAccess(); ProcessingPriority(); YeastPriority(); return checks;
+        Filters(); Routes(); Ordering(); Areas(); Categories(); ColdStorage(); ColdPipeline(); AccessPermissions(); InitialAccess(); ProcessingPriority(); YeastPriority(); PackingBatches(); return checks;
+    }
+    private static void PackingBatches()
+    {
+        const string paper = "supplies\ttoilet_paper\t厕纸\tToilet Paper\tactive\t6\t6\t4\ttoilet_paper_pack\t\tHOUSEHOLD_GOOD";
+        const string grid = "food\tfish\t鱼\tFish\tactive\t6\t6\t4\tfish_pack\t\tFOOD\t\tsmall_fish\t8x4";
+        const string pitcher = "supplies\tfilter\t滤芯\tFilter\tactive\t6\t\t\tfilter\tartisan_workshop_large_water_filter\tFILTER";
+        var quantities = PackingMachine.ReadBatchCounts(paper + "\r\n" + grid + "\n" + pitcher + "\n" + paper.Replace("toilet_paper", "soap").Replace("active", "deferred"));
+        Check(quantities.Count == 1 && quantities["toilet_paper"] == 6, "TSV supplies counts for active fixed-count packing only");
+        Check(PackingMachine.ReadBatchCounts(paper + "\n" + paper).Count == 0, "duplicate recipe rows disable automatic filling rather than choosing an ambiguous count");
+        Check(PackingMachine.MissingBatchUnits(6, 2) == 4 && PackingMachine.MissingBatchUnits(6, 9) == 0, "input stock counts toward one batch without overfilling");
+
+        var first = Item("toilet_paper", 3);
+        var second = Item("toilet_paper", 30);
+        var input = Target("packer");
+        var room = new Space { Free = { [input.Key] = 30 } };
+        var plan = PackingMachine.Plan(new[] { first, second }, input, 6, room);
+        Check(plan.Count == 2 && plan[0].Moved == 3 && plan[1].Moved == 3 && second.Remaining == 30,
+            "a batch takes exactly six from separate stacks without moving items during preflight");
+        Check(PackingMachine.Plan(new[] { second }, input, 4, new Space { Free = { [input.Key] = 30 } }).Sum(step => step.Moved) == 4,
+            "preloaded items only need the missing quantity");
+        Check(PackingMachine.Plan(new[] { first }, input, 6, new Space { Free = { [input.Key] = 30 } }) == null &&
+            PackingMachine.Plan(new[] { second }, input, 6, new Space { Free = { [input.Key] = 5 } }) == null,
+            "a short source or full input never schedules a partial batch");
+
+        var packed = Item("toilet_paper_pack", 1, "HOUSEHOLD_GOOD");
+        var original = Target("original");
+        var other = Target("other");
+        var destinations = new List<RouteTarget> { other, original };
+        PackingMachine.PreferOrigin(destinations, original, packed, true);
+        Check(destinations.Count == 2 && destinations[0] == original, "matching finished packs prefer the original storage without duplicating it");
+        destinations = new List<RouteTarget> { other };
+        PackingMachine.PreferOrigin(destinations, original, packed, false);
+        Check(destinations.Count == 1 && destinations[0] == other, "unrelated packs do not inherit the last batch's source");
+        original.Rule.Reject = Leaf("item", "toilet_paper_pack");
+        PackingMachine.PreferOrigin(destinations, original, packed, true);
+        Check(destinations.Count == 1 && destinations[0] == other, "source exclusions still apply to returns");
     }
     private static void InitialAccess()
     {
@@ -331,6 +367,10 @@ internal static class RoutingTests
         var allTags = CategoryGroups.All.SelectMany(c => c.Tags).ToArray();
         Check(allTags.Distinct().Count() == allTags.Length, "each grouped tag appears under exactly one parent");
         Check(allTags.All(TypeHelper.ALL_TYPES_LIST.Contains), "all mapped child tags exist in game's tag list");
+        Check(weapons.Tags.Contains("SECURITY_SUPPLY"), "weapons category includes 1.0.1 security supply tag");
+        var otherTags = CategoryGroups.OtherTags();
+        Check(otherTags.Contains("LOTTERY") && otherTags.Contains("PAWN_TICKET_ID") && !otherTags.Any(allTags.Contains),
+            "other tags expose ungrouped game tags such as lottery and pawn tickets without duplicating grouped tags");
         foreach (var category in CategoryGroups.All)
         {
             var area = new Rule(); CategoryGroups.Toggle(area, category);

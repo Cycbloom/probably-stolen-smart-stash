@@ -5,7 +5,7 @@ access_put_only,Solo deposito
 access_take_only,Solo prelievo
 all_areas,‹ Tutte le aree
 area_last_run,Ultimo riordino: {0}
-area_title,Smart Stash · Aree di deposito
+area_title,Smart Stash & Stock · Aree di deposito
 areas_header,Scegli le aree di deposito
 areas_help,Imposta Deposita e Preleva separatamente. Le aree speciali hanno valori predefiniti. I contenitori comuni partono disattivati. Le tue impostazioni hanno la precedenza.
 back_to_area,‹ Impostazioni area
@@ -42,10 +42,10 @@ machine_input,Ingresso lavorazione
 machine_module,Slot moduli
 machine_output,Uscita
 machine_power,Slot alimentazione
-menu_config,Configura Smart Stash
+menu_config,Configura Smart Stash & Stock
 misc,Varie
 no_exclusions,Nessun oggetto escluso
-option_config,Configura Smart Stash
+option_config,Configura Smart Stash & Stock
 option_vending,Rifornisci per valore
 other_tags,Altri tag
 pick_exclude,＋ Scegli oggetti da escludere
@@ -72,7 +72,7 @@ restock_yield,Rifornisci per valore
 result_dest,{0}: {1} depositati
 result_help,Ordina gli oggetti per vedere qui il risultato.
 run_moved,Spostati: {0}. Rimasti sul posto: {1}.
-run_no_sources,Nessuna area disponibile consente il prelievo. Apri le impostazioni di Smart Stash.
+run_no_sources,Nessuna area disponibile consente il prelievo. Apri le impostazioni di Smart Stash & Stock.
 run_no_targets,Nessuna area adatta consente il deposito. Gli oggetti restano al loro posto.
 run_predicted,Spostamenti stimati: {0}. Resterebbero sul posto: {1}.
 run_waiting,Calcolo in corso…
@@ -85,7 +85,69 @@ tags_show,Mostra tag
 take_out,Preleva
 take_out_finished,Preleva (prodotti finiti)
 take_out_unavailable,Preleva (non disponibile qui)
-title,Smart Stash
+title,Smart Stash & Stock
 vending_purpose,Distributore · {0}
+restock_relative,% minima del miglior punteggio (0 = disattivato)
+storage_showcase,Vetrina
+counter_by_demand,Secondo la richiesta del cliente
+counter_clear_selection,Secondo la richiesta del cliente
+counter_default_wine_bottle,Bottiglia di vino (non finita)
+counter_stock_paused,Il rifornimento con {0} è disattivato. Puoi comunque modificare i filtri.
 processing_purpose,Lavorazione · {0}
+restock_high,Limite di possibilità di vendita elevata per articolo (0 = illimitato)
+processing_default,Usa le regole del gioco per riempire gli input
+storage_after_hours,Inventario fuori orario
+counter_default_yeast_bioreactor,Bioreattore di lievito
+counter_exclude_hypertech,Articoli ipertecnologici
+counter_shared_exclusions_count,Esclusioni per tutti i salvataggi: {0}
+pack_input,Ingresso di imballaggio
+exclude_replace,Sostituisci con elementi selezionati
+fridge_purpose,{0} · Solo idoneo al bonus
+storage_hireling,Inventario dei dipendenti
+option_vending_title,Smart Stash & Stock · Riassortimento dei distributori automatici
+storage_back,Bancone posteriore
+storage_front,Bancone anteriore
+purpose_description,Filtra per descrizione
+category_limit,Limita categorie... (facoltativo)
+restock_low,Limite di possibilità di vendita basso per articolo (0 = illimitato)
+storage_main,Inventario principale
+storage_slot,Slot
+storage_temp,Slot temporaneo
+counter_round_down_credits,Limite di arrotondamento manuale (crediti)
+counter_local_exclusions,Articoli esclusi in questo salvataggio
+fridge_header,Refrigerazione · {0}
+slider_value,{0}: {1}
+counter_default_self_refilling_perfume,Profumo neuroattivo autorigenerante SYNC
+sample_battery,Batteria
+counter_result,Articoli esposti: {0} · Totale {1} / budget {2} · Arrotondamento in difetto {3}
+hotkeys_edit_help,Cambia i tasti in Impostazioni di gioco → Associazione tasti. Premi «Applica» per salvarli per tutti i salvataggi.
+option_relative,Minimo relativo (%)
+counter_crime_limit,Limite del valore del crimine
+hotkeys_title,Scorciatoie
+hotkeys_summary,Ordina deposito: {0} · Configura deposito: {1} · Rifornisci bancone: {2}
+counter_shared_exclusions,Merce esclusa · Tutti i salvataggi
+limited_purpose,{0} (categorie limitate)
+restock_min,Punteggio minimo di rifornimento (0 = disattivato)
+option_low,Limite moltiplicatore basso (0 = illimitato)
+pack_input_purpose,Riempire un lotto di ricette mentre la finestra è aperta
+pawned,Impegnato
+storage_hidden,Archiviazione nascosta
+counter_default_neuroactive_perfume,Profumo neuroattivo SYNC
+counter_default_pheromone_perfume,Profumo ai feromoni L'ESSENCE
+counter_finished_wine,Bottiglia di vino (vino finito)
 processing_title,Lavorazione · Rifornimento
+sample_tape,Nastro
+sample_box,Deposito domestico
+counter_add_hypertech_exclusion,Escludi tutti gli articoli Hypertech
+counter_round_down_auto,Imposta automaticamente il limite di arrotondamento per difetto
+option_high,Limite moltiplicatore alto (0 = illimitato)
+purpose_many,{0} e altro ({1} categorie)
+counter_pick_include,＋ Scegli la merce da esporre
+category_clear_limits,Cancella limiti di categoria
+counter_crime_current,Valore del crimine attuale nel registro di sicurezza: {0}
+option_min,Punteggio marginale minimo
+counter_default_turbo_booster_adv,Turbo Booster avanzato
+purpose_items,{0} ha scelto i tipi di elementi
+counter_allow_stock,Consenti rifornimento
+counter_key,Rifornisci il bancone
+counter_stock_categories,Quale merce può andare sul bancone?

@@ -5,7 +5,7 @@ access_put_only,Nur einlagern
 access_take_only,Nur entnehmen
 all_areas,‹ Alle Bereiche
 area_last_run,Letzte Sortierung: {0}
-area_title,Smart Stash · Lagerbereiche
+area_title,Smart Stash & Stock · Lagerbereiche
 areas_header,Lagerbereiche auswählen
 areas_help,Einlagern und Entnehmen sind getrennt einstellbar. Spezialbereiche haben Vorgaben. Normale Behälter sind zunächst inaktiv. Eigene Einstellungen haben Vorrang.
 back_to_area,‹ Bereichseinstellungen
@@ -42,10 +42,10 @@ machine_input,Verarbeitungseingang
 machine_module,Modulplätze
 machine_output,Ausgabe
 machine_power,Energieplätze
-menu_config,Smart Stash einstellen
+menu_config,Smart Stash & Stock einstellen
 misc,Sonstiges
 no_exclusions,Keine Gegenstände ausgeschlossen
-option_config,Smart Stash einstellen
+option_config,Smart Stash & Stock einstellen
 option_vending,Automat nach Ertrag auffüllen
 other_tags,Weitere Tags
 pick_exclude,＋ Gegenstände ausschließen
@@ -85,7 +85,69 @@ tags_show,Tags anzeigen
 take_out,Entnehmen
 take_out_finished,Entnehmen (Fertigware)
 take_out_unavailable,Entnehmen (hier nicht möglich)
-title,Smart Stash
+title,Smart Stash & Stock
 vending_purpose,Verkaufsautomat · {0}
+restock_relative,Mindestprozentsatz der besten Punktzahl (0 = aus)
+storage_showcase,Vitrine
+counter_by_demand,Nach Kundenwunsch
+counter_clear_selection,Nach Kundenwunsch
+counter_default_wine_bottle,Weinflasche (unvollendet)
+counter_stock_paused,Bestücken mit {0} ist deaktiviert. Die Filter unten bleiben änderbar.
 processing_purpose,Verarbeitung · {0}
+restock_high,Hohes Verkaufschancenlimit pro Artikel (0 = unbegrenzt)
+processing_default,"Nutzen Sie die Spielregeln, um Eingaben wieder aufzufüllen"
+storage_after_hours,Inventar außerhalb der Geschäftszeiten
+counter_default_yeast_bioreactor,Hefe-Bioreaktor
+counter_exclude_hypertech,Hypertech-Artikel
+counter_shared_exclusions_count,Für alle Spielstände ausgeschlossen: {0}
+pack_input,Verpackungseingang
+exclude_replace,Durch ausgewählte Artikel ersetzen
+fridge_purpose,{0} · Nur Bonus-berechtigt
+storage_hireling,Mitarbeiterbestand
+option_vending_title,Smart Stash & Stock · Verkaufsauffüllung
+storage_back,Hinterer Tresen
+storage_front,Vorderer Tresen
+purpose_description,Nach Beschreibung filtern
+category_limit,Kategorien begrenzen… (optional)
+restock_low,Niedriges Verkaufschancenlimit pro Artikel (0 = unbegrenzt)
+storage_main,Hauptinventar
+storage_slot,Fach
+storage_temp,Temporärer Slot
+counter_round_down_credits,Manuelles Abrundungslimit (Credits)
+counter_local_exclusions,Ausgeschlossene Gegenstände in diesem Spielstand
+fridge_header,Kühlung · {0}
+slider_value,{0}: {1}
+counter_default_self_refilling_perfume,SYNC (Selbst auffüllendes Neuroaktiv-Parfüm)
+sample_battery,Batterie
+counter_result,Ausgelegt: {0} · Angebot {1} / Budget {2} · Abrundung {3}
+hotkeys_edit_help,Ändere die Kürzel unter Spieleinstellungen → Tastenbelegung. Mit „Übernehmen“ werden sie für alle Spielstände gespeichert.
+option_relative,Relatives Minimum (%)
+counter_crime_limit,Kriminalitätswertgrenze
+hotkeys_title,Verknüpfungen
+hotkeys_summary,Lager sortieren: {0} · Lager einstellen: {1} · Tresen bestücken: {2}
+counter_shared_exclusions,Ausgeschlossene Ware · Alle Spielstände
+limited_purpose,{0} (Kategorien begrenzt)
+restock_min,Minimaler Wiederauffüllungswert (0 = aus)
+option_low,Unteres Multiplikatorlimit (0 = unbegrenzt)
+pack_input_purpose,"Füllen Sie eine Rezeptcharge, während das Fenster geöffnet ist"
+pawned,Verpfändet
+storage_hidden,Versteckter Speicher
+counter_default_neuroactive_perfume,SYNC (Neuroaktiv-Parfüm)
+counter_default_pheromone_perfume,L’ESSENCE (Pheromonparfüm)
+counter_finished_wine,Weinflasche (fertiger Wein)
 processing_title,Verarbeitung · Material nachfüllen
+sample_tape,Klebeband
+sample_box,Aufbewahrung im Haushalt
+counter_add_hypertech_exclusion,Alle Hypertech-Artikel ausschließen
+counter_round_down_auto,Abrundungslimit automatisch festlegen
+option_high,Hohes Multiplikatorlimit (0 = unbegrenzt)
+purpose_many,{0} und mehr ({1} Kategorien)
+counter_pick_include,＋ Ware zum Bestücken auswählen
+category_clear_limits,Klare Kategoriegrenzen
+counter_crime_current,Aktueller Kriminalitätswert im Sicherheitsdatensatz: {0}
+option_min,Minimale Randpunktzahl
+counter_default_turbo_booster_adv,Fortschrittlicher Turbobooster
+purpose_items,{0} Artikeltypen ausgewählt
+counter_allow_stock,Bestücken erlauben
+counter_key,Tresen bestücken
+counter_stock_categories,Welche Ware darf auf den Tresen?
