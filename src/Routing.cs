@@ -43,6 +43,7 @@ namespace SmartStash
         internal bool VendingPowered = true;
         internal ColdZone Cold;
         internal bool ProcessingInput;
+        internal bool Furnace;
         internal object InputMachine;
         internal object Native;
     }
@@ -71,6 +72,47 @@ namespace SmartStash
         internal bool Same(StockOptions other)
         { return other != null && Enabled == other.Enabled && Minimum == other.Minimum && Relative == other.Relative && LowCap == other.LowCap && HighCap == other.HighCap; }
     }
+    internal static class FurnaceFlux
+    {
+        internal const string SmallId = "flux_agent";
+        internal const string LargeId = "advanced_flux_agent";
+        internal const string Reason = "reason_furnace_flux";
+
+        internal static bool IsFlux(string id) { return id == SmallId || id == LargeId; }
+        internal static bool IsLarge(string id) { return id == LargeId; }
+
+        internal static bool HasLarge(RouteTarget target, IRouteSpace space)
+        { return target != null && target.Furnace && space != null && space.Existing(target, LargeId) > 0; }
+
+        internal static string RejectReason(RouteItem item, RouteTarget target, IRouteSpace space)
+        {
+            if (item == null || target == null || !target.Furnace || item.Facts == null) return null;
+            if (!IsFlux(item.Facts.Id)) return null;
+            return HasLarge(target, space) ? Reason : null;
+        }
+
+        internal static int TransferLimit(RouteItem item, RouteTarget target)
+        {
+            if (item != null && target != null && target.Furnace && item.Facts != null && IsLarge(item.Facts.Id)) return 1;
+            return int.MaxValue;
+        }
+
+        internal static IEnumerable<RouteItem> OrderForProcessing(IEnumerable<RouteItem> items, bool hasFurnace)
+        {
+            if (!hasFurnace)
+            {
+                foreach (RouteItem item in items) yield return item;
+                yield break;
+            }
+            var deferred = new List<RouteItem>();
+            foreach (RouteItem item in items)
+            {
+                if (item.Facts != null && IsLarge(item.Facts.Id)) yield return item;
+                else deferred.Add(item);
+            }
+            foreach (RouteItem item in deferred) yield return item;
+        }
+    }
     internal static class Routing
     {
         // Both preview and real execution use exactly this ordering, matching and policy engine.
@@ -85,7 +127,8 @@ namespace SmartStash
                 {
                     string reason = item.SourceKey == target.Key ? "reason_same_area" : target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
                         target.Cold != ColdZone.None && Fridge.Bonus(item, target.Cold) <= 0 ? "reason_cold_ineligible" :
-                        !target.Fallback && !target.Rule.Positive.Matches(item.Facts) ? "reason_mismatch" : null;
+                        !target.Fallback && !target.Rule.Positive.Matches(item.Facts) ? "reason_mismatch" :
+                        FurnaceFlux.RejectReason(item, target, space);
                     if (reason != null)
                     {
                         if (item.SourceKey == target.Key) item.HoldReason = "reason_sorted";
@@ -98,10 +141,12 @@ namespace SmartStash
                     }
                     else
                     {
-                        while (item.Remaining > 0)
+                        int limit = FurnaceFlux.TransferLimit(item, target);
+                        int remaining = Math.Min(item.Remaining, limit);
+                        while (remaining > 0)
                         {
-                            Placement p = space.Put(item, target, item.Remaining);
-                            int moved = Math.Max(0, Math.Min(item.Remaining, p.Amount)); item.Remaining -= moved;
+                            Placement p = space.Put(item, target, remaining);
+                            int moved = Math.Max(0, Math.Min(remaining, p.Amount)); item.Remaining -= moved; remaining -= moved;
                             yield return new Receipt { Item = item, Target = target, Moved = moved, Reason = moved > 0 ? "reason_placed" : p.Reason };
                             if (moved == 0) break;
                         }

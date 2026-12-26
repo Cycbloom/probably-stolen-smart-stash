@@ -20,6 +20,12 @@ namespace SmartStash
         }
         internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients"; }
         internal static bool Output(GameInventory grid) { return Role(grid) == "output"; }
+        internal static bool FurnaceInput(GameInventory grid)
+        {
+            if (!Input(grid)) return false;
+            GameItem owner = grid.GetParentItem();
+            return owner != null && owner.identifier == "furnace";
+        }
         internal static string Label(string role)
         {
             switch (role) { case "input": return Loc.Get("machine_input"); case "ingredients": return Loc.Get("machine_ingredients"); case "output": return Loc.Get("machine_output"); case "module": return Loc.Get("machine_module"); case "power": return Loc.Get("machine_power"); default: return ""; }

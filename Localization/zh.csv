@@ -111,6 +111,7 @@ reason_cold_changed,售货机缺电或冷藏加成已失效，保留成品
 reason_cold_ineligible,无法享受此分区加成
 reason_container,保留容器本体
 reason_excluded,本位置排除
+reason_furnace_flux,熔炉已有高级助熔剂，无需再放助熔剂
 reason_in_fridge,已在对应冰箱分区
 reason_in_storage,已在对应储藏区
 reason_keep_cold,已加工，留在冰箱保冷
