@@ -87,3 +87,5 @@ take_out_finished,Retirer (produits finis)
 take_out_unavailable,Retirer (indisponible ici)
 title,Smart Stash
 vending_purpose,Distributeur · {0}
+processing_purpose,Production · {0}
+processing_title,Production · Réapprovisionnement

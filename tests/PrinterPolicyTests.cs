@@ -307,7 +307,7 @@ internal static class PrinterPolicyTests
         {
             Key = "furnace",
             Name = "furnace",
-            Rule = AreaPolicy.EffectiveRule(new Rule(), true),
+            Rule = new Rule { Input = true, Receive = Leaf("type", "MATERIAL") },
             ProcessingInput = true,
             Furnace = true,
             InputMachine = new object()
@@ -692,10 +692,98 @@ internal static class PrinterPolicyTests
             "a furnace accepting the material category cannot block two three-ingot chip batches from storage");
     }
 
+    private static void TestUnifiedPriorities()
+    {
+        var printer = PrinterTarget("printer", new PrinterConfig { RecipeMode = true, Batches = 2 },
+            new PrinterIngredient { ItemId = "metal_ingot", BaseCount = 3 });
+        var all = ChestTarget("all");
+        all.Rule.Receive = new FilterNode { Children = new List<FilterNode> {
+            Leaf("type", "MATERIAL"), Leaf("type", "BASIC_MATERIAL"), Leaf("type", "REFINED_MATERIAL") } };
+        var refined = ChestTarget("refined");
+        refined.Rule.Receive = Leaf("type", "REFINED_MATERIAL");
+        var ingots = ChestTarget("ingots");
+        ingots.Rule.Receive = Leaf("item", "metal_ingot");
+        var furnace = ChestTarget("furnace");
+        furnace.ProcessingInput = furnace.Furnace = true;
+        var vending = ChestTarget("vending");
+        vending.Vending = true;
+        var targets = new List<RouteTarget> { furnace, vending, all, refined, ingots, printer };
+        var opts = new StockOptions { Enabled = true, HighCap = 10 };
+        var space = new Space { Free = { ["printer"] = 50, ["furnace"] = 50, ["vending"] = 50,
+            ["ingots"] = 10, ["refined"] = 50, ["all"] = 50 } };
+        var items = Enumerable.Range(0, 30).Select(i => MatItem("metal_ingot", sourceKey: all.Key)).ToList();
+        AreaPolicy.Sort(items, targets, space, opts).ToList();
+        Check(space.Existing(printer, "metal_ingot") == 6 && space.Existing(ingots, "metal_ingot") == 10 &&
+            space.Existing(refined, "metal_ingot") == 14 && items.Sum(i => i.Remaining) == 0,
+            "30 native MATERIAL ingots split 6 recipe, 10 exact, 14 refined ahead of general material targets");
+        targets.Reverse();
+        var stored = MatItem("metal_ingot", 14, sourceKey: refined.Key);
+        Check(!AreaPolicy.Sort(new List<RouteItem> { stored }, targets, space, opts).Any(r => r.Moved > 0),
+            "repeated sort with a satisfied printer and full ingot storage never demotes stock");
+        space.Stock["printer:metal_ingot"] = 4;
+        var reserve = MatItem("metal_ingot", 10, sourceKey: ingots.Key);
+        AreaPolicy.Sort(new List<RouteItem> { reserve }, targets, space, opts).ToList();
+        Check(reserve.Remaining == 8 && space.Existing(printer, "metal_ingot") == 6,
+            "chip takes only the two missing ingots even from exact storage");
+
+        printer.PrinterSpec.Batches = 0;
+        space.Free["printer"] = 3;
+        var extra = MatItem("metal_ingot", 3, sourceKey: ingots.Key);
+        AreaPolicy.Sort(new List<RouteItem> { extra }, targets, space, opts).ToList();
+        Check(space.Existing(printer, "metal_ingot") == 9 && extra.Remaining == 0,
+            "automatic balancing skips already complete batches to fill the next available batch");
+
+        var daily = ChestTarget("daily");
+        daily.Rule.Receive = Leaf("type", "HOUSEHOLD_GOOD");
+        var wine = ChestTarget("wine");
+        wine.Rule.Receive = new FilterNode { Children = new List<FilterNode> {
+            Leaf("item", "wine_bottle"), Leaf("type", "HOUSEHOLD_GOOD") } };
+        var brewer = ChestTarget("brewer");
+        brewer.ProcessingInput = true;
+        brewer.Rule = AreaPolicy.EffectiveRule(new Rule(), true);
+        vending.Rule.Receive = Leaf("type", "HOUSEHOLD_GOOD");
+        targets = new List<RouteTarget> { vending, brewer, daily, wine };
+        space = new Space { Free = { ["vending"] = 10, ["brewer"] = 10, ["daily"] = 10, ["wine"] = 2 } };
+        Func<string, int, string, RouteItem> household = (id, count, key) =>
+        {
+            var item = MatItem(id, count, sourceKey: key);
+            item.Facts.Types = new List<string> { "HOUSEHOLD_GOOD" };
+            return item;
+        };
+        var bottles = household("wine_bottle", 3, "daily");
+        var soap = household("soap", 1, "daily");
+        Check(AreaPolicy.StockPreference(wine.Rule, daily.Rule, bottles.Facts) >
+            AreaPolicy.StockPreference(wine.Rule, daily.Rule, soap.Facts), "counter prefers an explicit wine selection over household goods");
+        Check(AreaPolicy.StockPreference(new Rule(), daily.Rule, bottles.Facts) >
+            AreaPolicy.StockPreference(new Rule(), wine.Rule, bottles.Facts), "buyer demand uses general stock before a wine reserve");
+        var moves = AreaPolicy.Sort(new List<RouteItem> { bottles, soap }, targets, space, opts).Where(r => r.Moved > 0).ToList();
+        Check(moves.Single().Target == wine && bottles.Remaining == 1 && soap.Remaining == 1,
+            "only wine bottles leave daily storage and overflow stays home even with vending and processing enabled");
+        vending.Rule.Receive = Leaf("item", "wine_bottle");
+        var inWine = household("wine_bottle", 2, "wine");
+        Check(!AreaPolicy.Sort(new List<RouteItem> { inWine }, targets, space, opts).Any(r => r.Moved > 0),
+            "equal exact vending cannot drain an exact wine storage area");
+        opts.HighCap = 1;
+        var loose = household("wine_bottle", 3, "loose");
+        space.Free["wine"] = 1;
+        AreaPolicy.Sort(new List<RouteItem> { loose }, targets, space, opts).ToList();
+        Check(space.Existing(vending, "wine_bottle") == 1 && space.Existing(wine, "wine_bottle") == 3 &&
+            space.Existing(daily, "wine_bottle") == 1 && space.Existing(brewer, "wine_bottle") == 0,
+            "exact vending cap, exact wine shelf and household fallback beat an automatic machine");
+        vending.Rule.Reject = Leaf("item", "wine_bottle");
+        wine.Rule.Reject = Leaf("item", "wine_bottle");
+        space.Free["wine"] = 10;
+        opts.HighCap = 5;
+        var excluded = household("wine_bottle", 1, "daily");
+        Check(!AreaPolicy.Sort(new List<RouteItem> { excluded }, targets, space, opts).Any(r => r.Moved > 0),
+            "exclusions override exact vending and storage matches");
+    }
+
     internal static int RunAll()
     {
-        TestRecipeWithMaterialFurnace();
         checks = 0;
+        TestRecipeWithMaterialFurnace();
+        TestUnifiedPriorities();
         TestConfigRoundtrip();
         TestPurityRankingAndFallbacks();
         TestBalancedRatioAndCustomWeights();

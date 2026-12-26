@@ -39,7 +39,8 @@ namespace SmartStash
             if (Kind == "any") result = Children.Any(c => c.Matches(f));
             else if (Kind == "all") result = Children.All(c => c.Matches(f));
             else if (string.IsNullOrEmpty(Value)) result = false;
-            else if (Kind == "type") result = f.Types.Contains(Value);
+            else if (Kind == "type") result = f.Types.Contains(Value) ||
+                (Value == "REFINED_MATERIAL" && f.Id == "metal_ingot");
             else if (Kind == "item") result = string.Equals(f.Id, Value, StringComparison.Ordinal);
             else if (Kind == "name") result = string.Equals(f.Name, Value, StringComparison.Ordinal);
             else result = (f.Text ?? "").IndexOf(Value, StringComparison.OrdinalIgnoreCase) >= 0;

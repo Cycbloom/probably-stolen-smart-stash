@@ -87,3 +87,5 @@ take_out_finished,Entnehmen (Fertigware)
 take_out_unavailable,Entnehmen (hier nicht möglich)
 title,Smart Stash
 vending_purpose,Verkaufsautomat · {0}
+processing_purpose,Verarbeitung · {0}
+processing_title,Verarbeitung · Material nachfüllen

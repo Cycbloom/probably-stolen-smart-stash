@@ -87,3 +87,5 @@ take_out_finished,Preleva (prodotti finiti)
 take_out_unavailable,Preleva (non disponibile qui)
 title,Smart Stash
 vending_purpose,Distributore · {0}
+processing_purpose,Lavorazione · {0}
+processing_title,Lavorazione · Rifornimento

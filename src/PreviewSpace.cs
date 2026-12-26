@@ -21,6 +21,12 @@ namespace SmartStash
         private Dictionary<string, int> materialAdds = new Dictionary<string, int>();
         private Dictionary<string, int> ingotAdds = new Dictionary<string, int>();
         internal PreviewSpace(RouteReport report) { this.report = report; }
+        internal int ReservedArea(GameInventory grid)
+        {
+            List<Reservation> pending;
+            return reservations.TryGetValue(grid, out pending)
+                ? pending.Sum(r => r.Shape.globalWidth * r.Shape.globalHeight) : 0;
+        }
         public int Existing(RouteTarget target, string id)
         {
             var grid = (GameInventory)target.Native;

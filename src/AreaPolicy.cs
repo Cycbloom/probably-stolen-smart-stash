@@ -26,76 +26,169 @@ namespace SmartStash
         {
             if (!node.Matches(facts)) return -1;
             if (node.Not) return 1;
-            if (node.Kind == "item") return 3;
+            if (node.Kind == "item" || node.Kind == "name") return 4;
+            if (node.Kind == "type") return CategoryGroups.All.Any(g => g.Tags[0] == node.Value) ? 2 : 3;
             if (!node.Group) return 2;
-            return node.Children.Count == 0 ? 0 : node.Children.Max(c => Specificity(c, facts));
+            int best = 0;
+            foreach (var child in node.Children)
+            {
+                int score = Specificity(child, facts);
+                // The UI saves a whole category as its individual sibling tags.
+                if (score == 3 && node.Kind == "any" && child.Kind == "type" &&
+                    CategoryGroups.All.Any(g => g.Tags.Contains(child.Value) &&
+                        g.Tags.All(tag => node.Children.Any(c => !c.Not && c.Kind == "type" && c.Value == tag))))
+                    score = 2;
+                best = Math.Max(best, score);
+            }
+            return best;
+        }
+        // R is a direct buyer request. Within the same risk tier, prefer specific
+        // counter selections and draw from the least specialized source first.
+        internal static int StockPreference(Rule counter, Rule source, FilterFacts facts)
+        {
+            int demand = counter.Input ? Math.Max(0, Specificity(counter.Positive, facts)) : 0;
+            int home = source != null && source.Input && !source.Negative.Matches(facts)
+                ? Math.Max(0, Specificity(source.Positive, facts)) : 0;
+            return demand * 5 - home;
+        }
+
+        internal static int Priority(RouteTarget target, RouteItem item)
+        {
+            if (!Accepts(item, target)) return -1;
+            if (target.Fallback) return 0;
+            if (target.MouseTrap || (target.Furnace && FurnaceFlux.IsFlux(item.Facts.Id))) return 4;
+            int score = Specificity(target.Rule.Positive, item.Facts);
+            return Math.Max(target.Cold != ColdZone.None ? 3 : 1, score);
         }
         internal static List<RouteTarget> Destinations(RouteItem item, List<RouteTarget> areas, IRouteSpace space)
         {
-            var matches = areas.Where(a => Accepts(item, a)).ToList();
-            // A full dedicated area never spills classified goods into a miscellaneous area.
-            if (matches.Any(a => !a.Fallback)) matches = matches.Where(a => !a.Fallback).ToList();
-            return matches.OrderBy(a => a.Fallback)
-                .ThenByDescending(a => Fridge.Bonus(item, a.Cold))
-                .ThenBy(a => a.Cold)
-                .ThenByDescending(a => Specificity(a.Rule.Positive, item.Facts))
-                .ThenByDescending(a => space.Existing(a, item.Facts.Id) > 0)
-                .ThenBy(a => a.Key, StringComparer.Ordinal).ToList();
+            return areas.Select(a => new { Target = a, Rank = Priority(a, item) })
+                .Where(match => match.Rank >= 0)
+                .OrderByDescending(match => match.Rank)
+                .ThenByDescending(match => Fridge.Bonus(item, match.Target.Cold))
+                .ThenBy(match => match.Target.Cold)
+                .ThenByDescending(match => space.Existing(match.Target, item.Facts.Id) > 0)
+                .ThenByDescending(match => FreeArea(match.Target, space))
+                .ThenBy(match => match.Target.Key, StringComparer.Ordinal)
+                .Select(match => match.Target).ToList();
         }
-        internal static bool AlreadyHome(RouteItem item, List<RouteTarget> areas)
+
+        // Bounding boxes only break ties. The game's actual placement check still
+        // decides whether a shape fits and can fall through to another grid.
+        private static int FreeArea(RouteTarget target, IRouteSpace space)
         {
-            var home = areas.FirstOrDefault(a => a.Key == item.SourceKey && !a.Fallback && Accepts(item, a));
-            if (home == null) return false;
-            int own = Specificity(home.Rule.Positive, item.Facts);
-            return !areas.Any(a => !a.Fallback && Accepts(item, a) && (Fridge.Bonus(item, a.Cold) > Fridge.Bonus(item, home.Cold) || Specificity(a.Rule.Positive, item.Facts) > own));
+            var grid = target.Native as GameGridInventory;
+            if (grid == null || grid.inventoryShape == null) return 0;
+            int free = grid.inventoryShape.width * grid.inventoryShape.height;
+            foreach (var item in grid.childItems)
+                if (item != null && item.parentInventory == grid && item.modifiedShape != null)
+                    free -= item.modifiedShape.globalWidth * item.modifiedShape.globalHeight;
+            var preview = space as PreviewSpace;
+            return Math.Max(0, free - (preview == null ? 0 : preview.ReservedArea(grid)));
+        }
+        private static bool Available(RouteItem item)
+        { return item.Remaining > 0 && string.IsNullOrEmpty(item.HoldReason); }
+
+        private static IEnumerable<Receipt> RouteLevels(List<RouteItem> items, List<RouteTarget> targets, IRouteSpace space, StockOptions options)
+        {
+            // Score each pair once. A failed or partial placement leaves the remainder
+            // eligible for the next level, but never below or equal to its own home.
+            var levels = new Dictionary<RouteItem, List<RouteTarget>[]>();
+            var home = new Dictionary<RouteItem, int>();
+            foreach (var item in items.Where(Available))
+            {
+                var matches = new List<RouteTarget>[5];
+                levels[item] = matches;
+                home[item] = -1;
+                foreach (var target in targets)
+                {
+                    int rank = Priority(target, item);
+                    if (rank < 0) continue;
+                    if (target.Key == item.SourceKey) { home[item] = rank; continue; }
+                    if (matches[rank] == null) matches[rank] = new List<RouteTarget>();
+                    matches[rank].Add(target);
+                }
+            }
+            var printers = targets.Where(PrinterPlanner.HasPolicy).ToList();
+            var vending = targets.Where(t => t.Vending).ToList();
+            bool furnace = targets.Any(t => t.Furnace);
+            for (int rank = 4; rank >= 0; rank--)
+            {
+                var active = new List<RouteItem>();
+                foreach (var item in items.Where(Available))
+                {
+                    if (home[item] == rank)
+                    {
+                        item.HoldReason = "reason_in_storage";
+                        yield return new Receipt { Item = item, Reason = item.HoldReason };
+                    }
+                    else if (levels[item][rank] != null) active.Add(item);
+                }
+                if (active.Count == 0) continue;
+                foreach (var printer in printers)
+                {
+                    var batch = active.Where(i => Available(i) && levels[i][rank].Contains(printer)).ToList();
+                    if (batch.Count > 0)
+                        foreach (var receipt in PrinterPlanner.RunPrinter(batch, printer, space)) yield return receipt;
+                }
+                var ordered = active.Where(Available).OrderByDescending(i => Math.Max(i.ChillBonus, i.FreezeBonus))
+                    .ThenBy(i => levels[i][rank].Count(a => a.Cold != ColdZone.None));
+                foreach (var item in FurnaceFlux.OrderForProcessing(ordered, furnace))
+                {
+                    var machines = levels[item][rank].Where(t => (t.ProcessingInput || t.Cold != ColdZone.None) && !PrinterPlanner.HasPolicy(t)).ToList();
+                    if (machines.Count == 0) continue;
+                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, machines, space), space, options, false))
+                        yield return receipt;
+                }
+                // Keep stock scoring and caps across all eligible items in this tier.
+                foreach (var machine in vending)
+                {
+                    var batch = active.Where(i => Available(i) && levels[i][rank].Contains(machine)).ToList();
+                    if (batch.Count == 0) continue;
+                    foreach (var receipt in Routing.Run(batch, new List<RouteTarget> { machine }, space, options, false))
+                        yield return receipt;
+                }
+                foreach (var item in active.Where(Available))
+                {
+                    var stores = levels[item][rank].Where(t => !t.ProcessingInput && !t.Vending && t.Cold == ColdZone.None).ToList();
+                    if (stores.Count == 0) continue;
+                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, stores, space), space, options, false))
+                        yield return receipt;
+                }
+            }
         }
         internal static IEnumerable<Receipt> Sort(List<RouteItem> items, List<RouteTarget> areas, IRouteSpace space, StockOptions options)
         {
-            var cold = areas.Where(a => a.Cold != ColdZone.None).ToList();
-            // Export finished goods only when vending can actually accept them; retain the rest cold.
-            if (options.Enabled)
-                foreach (var receipt in Routing.Run(items.Where(i => i.ColdReady).ToList(), areas.Where(a => a.Vending && a.VendingPowered).ToList(), space, options, false)) yield return receipt;
-            foreach (var item in items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None && i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
+            var targets = areas.Where(a => !a.Vending || options.Enabled).OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
+            var cold = targets.Where(a => a.Cold != ColdZone.None).ToList();
+            var finished = items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None).ToList();
+            if (finished.Count > 0)
+                foreach (var receipt in RouteLevels(finished, targets.Where(a => a.Vending && a.VendingPowered).ToList(), space, options))
+                    yield return receipt;
+            foreach (var item in items.Where(Available))
             {
-                item.HoldReason = "reason_keep_cold";
-                yield return new Receipt { Item = item, Reason = item.HoldReason };
-            }
-            // Replenish only original source remainders. Newly received units are never gathered again.
-            foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason))
-                .OrderByDescending(i => Math.Max(i.ChillBonus, i.FreezeBonus))
-                .ThenBy(i => cold.Count(a => Accepts(i, a))))
-            {
-                if (AlreadyHome(item, cold) || (item.SourceCold != ColdZone.None && Fridge.Bonus(item, item.SourceCold) > 0 &&
-                    !cold.Any(a => Accepts(item, a) && Fridge.Bonus(item, a.Cold) > Fridge.Bonus(item, item.SourceCold))))
+                if (item.ColdReady && item.SourceCold != ColdZone.None) item.HoldReason = "reason_keep_cold";
+                else if (item.SourceMouseTrap && MouseTrapBait.IsBait(item.Facts) && targets.Any(t => t.MouseTrap && t.Key == item.SourceKey))
+                    item.HoldReason = "reason_in_trap";
+                else
                 {
+                    var origin = cold.FirstOrDefault(t => t.Key == item.SourceKey && Accepts(item, t));
+                    var zone = origin == null ? item.SourceCold : origin.Cold;
+                    if (Fridge.Bonus(item, zone) <= 0) continue;
+                    var better = Destinations(item, cold, space).Where(t => Fridge.Bonus(item, t.Cold) > Fridge.Bonus(item, zone)).ToList();
+                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, better, space, options, false)) yield return receipt;
+                    if (item.Remaining == 0) continue;
                     item.HoldReason = "reason_in_fridge";
-                    yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
                 }
-                foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, cold, space), space, options, false)) yield return receipt;
-            }
-            // Keep unconsumed cheese bait inside active mousetraps even when Take Out is enabled for caught items.
-            var traps = areas.Where(a => a.MouseTrap).ToList();
-            foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason) &&
-                i.SourceMouseTrap && MouseTrapBait.IsBait(i.Facts) && traps.Any(t => t.Key == i.SourceKey)))
-            {
-                item.HoldReason = "reason_in_trap";
                 yield return new Receipt { Item = item, Reason = item.HoldReason };
             }
-            // Native processing inputs have priority over vending and ordinary storage.
-            var processing = areas.Where(a => a.ProcessingInput && !a.Vending && a.Cold == ColdZone.None).ToList();
-            foreach (var receipt in PrinterPlanner.SortProcessing(items, processing, space, options)) yield return receipt;
-            if (options.Enabled)
-                foreach (var receipt in Routing.Run(items.Where(i => !i.ColdReady).ToList(), areas.Where(a => a.Vending).ToList(), space, options, false)) yield return receipt;
-            var stores = areas.Where(a => !a.Vending && !a.ProcessingInput && a.Cold == ColdZone.None).ToList();
-            foreach (var item in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)))
-            {
-                if (AlreadyHome(item, stores))
-                {
-                    item.HoldReason = "reason_in_storage";
-                    yield return new Receipt { Item = item, Reason = item.HoldReason }; continue;
-                }
-                foreach (var receipt in Routing.Run(new List<RouteItem> { item }, Destinations(item, stores, space), space, options)) yield return receipt;
-            }
+            // Recipe demand is bounded by the chip. Never retry it as an unlimited input.
+            var recipes = targets.Where(t => t.ProcessingInput && PrinterPlanner.HasPolicy(t) && t.PrinterSpec.RecipeMode).ToList();
+            foreach (var printer in recipes)
+                foreach (var receipt in PrinterPlanner.RunPrinter(items, printer, space)) yield return receipt;
+            targets.RemoveAll(t => recipes.Contains(t));
+            foreach (var receipt in RouteLevels(items, targets, space, options)) yield return receipt;
+            foreach (var item in items.Where(Available)) yield return new Receipt { Item = item, Reason = "reason_remaining" };
         }
     }
     internal static class AreaFilters

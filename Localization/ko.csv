@@ -87,3 +87,5 @@ take_out_finished,꺼내기 (완제품)
 take_out_unavailable,꺼내기 (이 구역에서는 불가)
 title,Smart Stash
 vending_purpose,자판기 · {0}
+processing_purpose,가공 · {0}
+processing_title,가공 · 재료 자동 보충

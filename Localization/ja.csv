@@ -87,3 +87,5 @@ take_out_finished,取り出す（完成品）
 take_out_unavailable,取り出す（この場所では不可）
 title,Smart Stash
 vending_purpose,自販機 · {0}
+processing_purpose,加工 · {0}
+processing_title,加工 · 原料の自動補充

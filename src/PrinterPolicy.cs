@@ -457,95 +457,16 @@ namespace SmartStash
             return true;
         }
 
-        private static void EnsureItemsPrepared(List<RouteItem> items, List<RouteTarget> printerTargets)
+        internal static IEnumerable<Receipt> RunPrinter(List<RouteItem> items, RouteTarget target, IRouteSpace space)
         {
-            Action<RouteItem> prep = null;
-            for (int i = 0; i < printerTargets.Count; i++)
-            {
-                if (printerTargets[i].PrinterPrepareItem != null) { prep = printerTargets[i].PrinterPrepareItem; break; }
-            }
-            if (prep == null) return;
-            for (int i = 0; i < items.Count; i++) prep(items[i]);
-        }
-
-        private static bool HasHigherSpecificityCompetitor(RouteItem item, RouteTarget current, List<RouteTarget> allProcessing)
-        {
-            if (allProcessing == null) return false;
-            int ownSpec = AreaPolicy.Specificity(current.Rule.Positive, item.Facts);
-            for (int i = 0; i < allProcessing.Count; i++)
-            {
-                RouteTarget other = allProcessing[i];
-                if (other == current || other.Printer) continue;
-                if (!AreaPolicy.Accepts(item, other)) continue;
-                if (AreaPolicy.Specificity(other.Rule.Positive, item.Facts) > ownSpec) return true;
-            }
-            return false;
-        }
-
-        internal static IEnumerable<Receipt> SortProcessing(List<RouteItem> items, List<RouteTarget> processing, IRouteSpace space, StockOptions options)
-        {
-            if (processing == null || processing.Count == 0) yield break;
-
-            bool anyPrinterPolicy = processing.Any(HasPolicy);
-            if (!anyPrinterPolicy)
-            {
-                bool hasFurnace = processing.Any(a => a.Furnace);
-                foreach (var item in FurnaceFlux.OrderForProcessing(items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)), hasFurnace))
-                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, AreaPolicy.Destinations(item, processing, space), space, options, false))
-                        yield return receipt;
-                yield break;
-            }
-
-            // 1. Let furnace large flux settle on non-printer targets before printer runs consume shared storage space or items.
-            var remainingTargets = processing.Where(t => !HasPolicy(t)).ToList();
-            if (remainingTargets.Any(a => a.Furnace))
-            {
-                foreach (var flux in items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason) &&
-                    i.Facts != null && FurnaceFlux.IsLarge(i.Facts.Id)).ToList())
-                {
-                    foreach (var receipt in Routing.Run(new List<RouteItem> { flux }, AreaPolicy.Destinations(flux, remainingTargets, space), space, options, false))
-                        yield return receipt;
-                }
-            }
-
-            // 2. Run policy-managed 3D printer targets first with exact purity ordering and bounded batch ratios.
-            var printerTargets = processing.Where(HasPolicy)
-                .OrderByDescending(t => AreaPolicy.Specificity(t.Rule.Positive, new FilterFacts()))
-                .ThenBy(t => t.Key, StringComparer.Ordinal).ToList();
-            EnsureItemsPrepared(items, printerTargets);
-
-            foreach (RouteTarget printer in printerTargets)
-            {
-                foreach (var receipt in RunSinglePrinter(items, printer, processing, space))
-                    yield return receipt;
-            }
-
-            // 3. Route remaining items to non-printer or unconfigured processing inputs (e.g., furnace, deconstructor, brewer).
-            if (remainingTargets.Count > 0)
-            {
-                bool hasFurnace = remainingTargets.Any(a => a.Furnace);
-                foreach (var item in FurnaceFlux.OrderForProcessing(items.Where(i => i.Remaining > 0 && string.IsNullOrEmpty(i.HoldReason)), hasFurnace))
-                    foreach (var receipt in Routing.Run(new List<RouteItem> { item }, AreaPolicy.Destinations(item, remainingTargets, space), space, options, false))
-                        yield return receipt;
-            }
-        }
-
-        private static IEnumerable<Receipt> RunSinglePrinter(
-            List<RouteItem> items,
-            RouteTarget target,
-            List<RouteTarget> allProcessing,
-            IRouteSpace space)
-        {
+            if (target.PrinterPrepareItem != null)
+                foreach (var item in items) target.PrinterPrepareItem(item);
             PrinterConfig spec = target.PrinterSpec;
             var candidates = new List<CandidateEntry>();
             for (int i = 0; i < items.Count; i++)
             {
                 RouteItem item = items[i];
                 if (item.Remaining <= 0 || !string.IsNullOrEmpty(item.HoldReason)) continue;
-                // Recipe mode selects exact material IDs below. Comparing only the printer's
-                // optional area filter would let a broad machine category veto those picks.
-                if (!spec.RecipeMode && HasHigherSpecificityCompetitor(item, target, allProcessing)) continue;
-
                 string preReject = item.SourceKey == target.Key ? "reason_same_area" :
                     target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
                     !AreaPolicy.Accepts(item, target) ? "reason_mismatch" : null;
@@ -736,7 +657,7 @@ namespace SmartStash
 
                 if (picks.Count == 0)
                 {
-                    if (autoBalance) break;
+                    if (autoBalance && !complete) break;
                     continue;
                 }
                 if (autoBalance && !complete) break;

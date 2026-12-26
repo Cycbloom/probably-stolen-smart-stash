@@ -125,10 +125,10 @@ printer_recipe_mode_help,开启后仅按芯片配方及下方设定比例补料�
 printer_saved,已保存 · 3D 打印机设置
 printer_title,3D 打印机 · 配方比例与金属锭品质
 processing_default,按游戏规则自动补料
-processing_help,先尝试这里，放不下或游戏不接收时，再去售货机和普通储藏区。默认按游戏规则接收原料，无需再选类别。
-processing_purpose,加工优先 · {0}
-processing_sources,从已允许拿出的区域取料；即使原料已放在对应的日用品或材料区，也会优先补进这里。现有类别限制和右侧排除项仍然生效。
-processing_title,加工优先 · 自动补料
+processing_help,按芯片需求、指定物品、具体标签、大类、自动接收的顺序补料。机器放不下或拒收时会尝试下一处。
+processing_purpose,加工补料 · {0}
+processing_sources,只从允许拿出的区域取料。要从日用品区取酵母，请在这里指定酵母。排除项优先。
+processing_title,加工区 · 自动补料
 protect,随身物品保护
 protect_help,点选要随身保留的物品种类；只保留某一件时，也可以直接用游戏的固定标记。
 protect_title,随身物品不要自动收走
@@ -194,7 +194,7 @@ restock_title,售货机 · 收益优先补货
 restock_yield,收益优先补货
 result_dest,{0}：归入 {1} 件
 result_help,按 Tab 整理后，这里会显示结果。
-routing_help,可加工原料优先补进已启用的加工区；普通物品已放对则保持原位。同种物品尽量集中，空间不足则保留原处。
+routing_help,配方先补缺口，之后依次匹配指定物品、具体标签、大类、自动接收和杂物区。已在同级区域的物品保持原位。
 run_approximate, 部分特殊位置无法精确模拟，已在路径标注。
 run_area_empty,此区域没有可归类的物品
 run_area_missing,未从店内物品列表找到此区域

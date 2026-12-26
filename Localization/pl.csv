@@ -87,3 +87,5 @@ take_out_finished,Pobieraj (gotowe produkty)
 take_out_unavailable,Pobieraj (tu niedostępne)
 title,Smart Stash
 vending_purpose,Automat · {0}
+processing_purpose,Przetwarzanie · {0}
+processing_title,Przetwarzanie · Uzupełnianie materiałów

@@ -87,3 +87,5 @@ take_out_finished,Retirar (producto listo)
 take_out_unavailable,Retirar (no disponible aquí)
 title,Smart Stash
 vending_purpose,Expendedora · {0}
+processing_purpose,Procesamiento · {0}
+processing_title,Procesamiento · Reponer materiales

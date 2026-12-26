@@ -125,10 +125,10 @@ printer_recipe_mode_help,When enabled refills only active chip ingredients in ra
 printer_saved,Saved · 3D Printer settings
 printer_title,3D Printer · Recipe Ratio & Ingot Purity
 processing_default,Use the game's rules to refill inputs
-processing_help,Sorting tries this area before vending and ordinary storage. It uses the game's acceptance rules by default.
-processing_purpose,Processing first · {0}
-processing_sources,"Ingredients come from areas that allow Take Out, including matching storage. Category limits and exclusions still apply."
-processing_title,Processing · Refill Inputs First
+processing_help,Chip demand comes first. Specific items outrank individual tags and broad categories. Unrestricted inputs follow.
+processing_purpose,Processing · {0}
+processing_sources,Only areas allowing Take Out supply items. Select yeast here to pull it from household storage. Exclusions apply.
+processing_title,Processing · Refill inputs
 protect,Protect Items
 protect_help,"Pick item types to protect. To protect an individual item, use the game's pin feature."
 protect_title,Keep Items with You
@@ -194,7 +194,7 @@ restock_title,Vending · Restock by Value
 restock_yield,Restock by value
 result_dest,{0}: {1} stored
 result_help,Sort items to see the results here.
-routing_help,Sorting refills enabled processors first and leaves correctly stored items in place. It groups identical items where space permits.
+routing_help,Fill recipe shortages first. Then match items before tags and categories. Automatic inputs and miscellaneous storage follow. Items stay in equally specific areas.
 run_approximate,Some special slots are marked as estimates.
 run_area_empty,No sortable items in this area
 run_area_missing,Area was not found in the inventory scan

@@ -87,3 +87,5 @@ take_out_finished,Изымать (готовая продукция)
 take_out_unavailable,Изымать (здесь недоступно)
 title,Smart Stash
 vending_purpose,Торговый автомат · {0}
+processing_purpose,Обработка · {0}
+processing_title,Обработка · Пополнение сырья

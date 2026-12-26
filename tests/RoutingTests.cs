@@ -80,9 +80,9 @@ internal static class RoutingTests
     }
     private static void ProcessingPriority()
     {
-        var furnace = Target("furnace", Leaf("type", "MATERIAL")); furnace.ProcessingInput = true; furnace.InputMachine = new object();
+        var furnace = Target("furnace", Leaf("item", "ore")); furnace.ProcessingInput = true; furnace.InputMachine = new object();
         var store = Target("materials", Leaf("type", "MATERIAL"));
-        var vending = Target("vending"); vending.Vending = true;
+        var vending = Target("vending", Leaf("item", "ore")); vending.Vending = true;
         var ore = Item("ore", 5, "MATERIAL"); ore.SourceKey = "materials";
         var space = new Space { Free = new Dictionary<string, int> { { "furnace", 2 }, { "materials", 10 }, { "vending", 10 } } };
         var receipts = AreaPolicy.Sort(new List<RouteItem> { ore }, new List<RouteTarget> { store, vending, furnace }, space, new StockOptions { Enabled = true, HighCap = 1 }).ToList();
@@ -115,6 +115,10 @@ internal static class RoutingTests
         var yeast = Item("wine_yeast", 3, "HOUSEHOLD_GOOD", "WINE_YEAST_TAG"); yeast.SourceKey = "daily";
         var space = new Space { Free = new Dictionary<string, int> { { "daily", 10 }, { "brewing", 2 } } };
         var receipts = AreaPolicy.Sort(new List<RouteItem> { yeast }, new List<RouteTarget> { daily, brewing }, space, new StockOptions()).ToList();
+        Check(!receipts.Any(r => r.Moved > 0), "unrestricted machine cannot drain a matching household area");
+        brewing.Rule = new Rule { Input = true, Receive = Leaf("item", "wine_yeast") };
+        yeast.HoldReason = null;
+        receipts = AreaPolicy.Sort(new List<RouteItem> { yeast }, new List<RouteTarget> { daily, brewing }, space, new StockOptions()).ToList();
         Check(receipts.Where(r => r.Moved > 0).Single().Target == brewing && yeast.Remaining == 1, "household yeast already in daily storage refills native processing first and leaves overflow in place");
         Check(!original.Input && original.Positive.Children.Count == 0 && original.Positive.Kind == "any", "automatic processing rule never rewrites saved unassigned classification");
         yeast = Item("wine_yeast", 1, "HOUSEHOLD_GOOD", "WINE_YEAST_TAG");
@@ -253,7 +257,7 @@ internal static class RoutingTests
         Check(receipts.Single(r => r.Item == drink).Target == chill, "qualifying drink reserves chill space before vending");
         Check(receipts.Single(r => r.Item == icecream).Target == freeze, "icecream only enters freezer");
         Check(receipts.Single(r => r.Item == spirit).Target == freeze, "spirit chooses stronger freezer bonus");
-        Check(receipts.Single(r => r.Item == bread).Target == vending, "ordinary food with no bonus does not consume fridge space");
+        Check(receipts.Single(r => r.Item == bread).Target == food, "ordinary food category outranks unrestricted vending");
         var overflowDrink = Item("overflow", 1, "FOOD"); overflowDrink.ChillBonus = 20; overflowDrink.FreezeBonus = 20;
         var priorityIcecream = Item("icecream2", 1, "FOOD"); priorityIcecream.FreezeBonus = 25;
         space.Free["chill"] = 0; space.Free["freeze"] = 1;
@@ -393,10 +397,10 @@ internal static class RoutingTests
         var full = Item("cleaner", 1, "HOUSEHOLD_GOOD");
         space = new Space { Free = new Dictionary<string, int> { { "daily", 0 }, { "misc", 10 } } };
         receipts = AreaPolicy.Sort(new List<RouteItem> { full }, new List<RouteTarget> { daily, misc }, space, new StockOptions()).ToList();
-        Check(!receipts.Any(r => r.Moved > 0) && full.Remaining == 1, "full dedicated storage does not mix classified items into miscellaneous storage");
+        Check(receipts.Single(r => r.Moved > 0).Target == misc, "loose goods can reach fallback after dedicated storage fills");
         var unknown = Item("unknown", 1, "UNKNOWN");
         receipts = AreaPolicy.Sort(new List<RouteItem> { unknown }, new List<RouteTarget> { daily, misc }, space, new StockOptions()).ToList();
-        Check(receipts.Single(r => r.Moved > 0).Target == misc, "miscellaneous only handles items with no matching dedicated area");
+        Check(receipts.Single(r => r.Moved > 0).Target == misc, "miscellaneous handles items with no matching dedicated area");
     }
     private static void Ordering()
     {

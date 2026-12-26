@@ -46,7 +46,7 @@ internal static class FurnaceFluxTests
         {
             Key = key,
             Name = key,
-            Rule = AreaPolicy.EffectiveRule(new Rule(), true),
+            Rule = new Rule { Input = true, Receive = Leaf("type", "MATERIAL") },
             ProcessingInput = true,
             Furnace = true,
             InputMachine = new object()
@@ -214,7 +214,7 @@ internal static class FurnaceFluxTests
         {
             Key = "deconstructor",
             Name = "deconstructor",
-            Rule = AreaPolicy.EffectiveRule(new Rule(), true),
+            Rule = new Rule { Input = true, Receive = Leaf("type", "MATERIAL") },
             ProcessingInput = true,
             Furnace = false,
             InputMachine = new object()
