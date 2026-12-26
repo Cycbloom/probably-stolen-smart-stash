@@ -542,7 +542,9 @@ namespace SmartStash
             {
                 RouteItem item = items[i];
                 if (item.Remaining <= 0 || !string.IsNullOrEmpty(item.HoldReason)) continue;
-                if (HasHigherSpecificityCompetitor(item, target, allProcessing)) continue;
+                // Recipe mode selects exact material IDs below. Comparing only the printer's
+                // optional area filter would let a broad machine category veto those picks.
+                if (!spec.RecipeMode && HasHigherSpecificityCompetitor(item, target, allProcessing)) continue;
 
                 string preReject = item.SourceKey == target.Key ? "reason_same_area" :
                     target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :

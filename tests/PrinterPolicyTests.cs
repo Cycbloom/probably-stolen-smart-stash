@@ -678,8 +678,23 @@ internal static class PrinterPolicyTests
         Check(pBefore == 1, "PreviewSpace.ExistingIngots includes existing native grid ingots by purity");
     }
 
+    private static void TestRecipeWithMaterialFurnace()
+    {
+        var printer = PrinterTarget("printer", new PrinterConfig { RecipeMode = true, Batches = 2 },
+            new PrinterIngredient { ItemId = "metal_ingot", BaseCount = 3 });
+        var furnace = ChestTarget("furnace");
+        furnace.ProcessingInput = furnace.Furnace = true;
+        var chest = ChestTarget("materials");
+        var items = Enumerable.Range(0, 8).Select(i => MatItem("metal_ingot", sourceKey: chest.Key)).ToList();
+        var space = new Space { Free = { ["printer"] = 50, ["furnace"] = 0 } };
+        AreaPolicy.Sort(items, new List<RouteTarget> { furnace, printer, chest }, space, new StockOptions()).ToList();
+        Check(space.Existing(printer, "metal_ingot") == 6 && items.Sum(i => i.Remaining) == 2,
+            "a furnace accepting the material category cannot block two three-ingot chip batches from storage");
+    }
+
     internal static int RunAll()
     {
+        TestRecipeWithMaterialFurnace();
         checks = 0;
         TestConfigRoundtrip();
         TestPurityRankingAndFallbacks();
