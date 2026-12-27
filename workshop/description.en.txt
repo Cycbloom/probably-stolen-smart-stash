@@ -1,26 +1,41 @@
-Sort your shop with one key and stock the back counter within the buyer’s budget. Set storage rules separately for each container, backpack and machine compartment.
+[h1]Smart Stash & Stock[/h1]
+[i]v0.9.29[/i]
 
-[b]Open-source license[/b] · This mod's source code is released under the MIT License.
+Sort your storage, refill machines and stock the counter for each buyer’s needs and budget. Spend less time moving items and more time running your shop.
 
-[h2]How to use[/h2]
+[h2]Smart storage[/h2]
 [list]
-[*]Point at an area and press ` to configure it (usually below Esc and to the left of 1). Press it without a target to see all areas.
-[*]Enable the transfers you want, choose accepted categories and pick individual item types for exceptions.
-[*]Press Tab or select Sort All. Items move only when the destination accepts them and they fit. The sort, configuration and stocking keys can all be rebound in the game’s key settings.
+[*]Set separate rules for each storage area, backpack and container.
+[*]Choose categories, pick individual items and set exclusions.
+[*]Items go to the best matching destination, with more specific rules taking priority.
+[*]Protect important supplies so they stay where you put them.
 [/list]
 
-[h2]Stocking the counter[/h2]
-Open the buyer’s trade tablet and press R to stock within budget. Press R twice quickly to allow a small round-down within your limit. Confirm the sale yourself. Set allowed categories or items in the back counter’s settings, or leave them empty to follow customer demand. Pick items to exclude from automatic stocking across saves. Unfinished Wine Bottles, Advanced Turbo Boosters, Yeast Bioreactors, trade-boosting perfumes and hypertech items start on the list and can be removed. Finished wine follows customer demand and budget by default and can be excluded separately. Enable Allow Taking Out on the back counter to return leftovers to storage with Tab.
+[h2]Automatic refills[/h2]
+Choose what goes into your furnace, deconstructor, 3D printer, mouse traps and other machines.
 
-[h2]Special storage[/h2]
-Enabled process inputs get first priority. Smart fridges supply finished stock as needed before taking more ingredients. Vending restocks by value up to its stock limits. Vending skips the Gambler’s Coin, lottery tickets, documents, access cards, hypertech items, the Yeast Bioreactor and trade-boosting perfumes by default. You can edit these in the vending machine’s exclusions. Pinned and protected items stay where they are.
+The mod checks item condition and machine requirements when moving food to the fridge, restocking vending machines, supplying ingredients and collecting finished goods.
 
-[h2]Installation and compatibility[/h2]
-Subscribe, enable Smart Stash & Stock in the Mods menu and restart. No dependencies. If you installed an earlier local copy, move Mods/SmartStash out of Mods so the Workshop copy can load.
+[h2]Counter stocking[/h2]
+Choose goods automatically based on what the customer wants, their remaining budget, market trends and available counter space. Set crime limits and item exclusions, offer discounts or round down a small difference.
 
-Compatible with the Artisan Workshop packaging machine as an optional integration. Open the machine’s window, disable Auto Pack, and press your sort key to load one supported batch. Pack it manually, then press the sort key again to return the output to storage if there is room. [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3844812991]Artisan Workshop: Packaging Machine[/url]
+You confirm the final sale.
 
-The main interface and controls are available in 11 languages. Some help and diagnostic text falls back to English. Existing local settings carry forward. New picked rules use item IDs and work across languages. If a legacy name rule stops matching after you switch languages, remove it and pick the item again.
+[h2]Default controls[/h2]
+[list]
+[*][b]Tab[/b] · Sort storage and refill machines
+[*][b]`[/b] (usually below Esc) · Open storage settings
+[*][b]R[/b] · Stock the counter within the buyer’s budget
+[*][b]Double-tap R[/b] · Allow a small round-down when stocking
+[/list]
+You can rebind all shortcuts in the game settings.
 
-[h2]Source and feedback[/h2]
-[url=https://github.com/Cycbloom/probably-stolen-smart-stash]Source code and releases on GitHub[/url] · [url=https://github.com/Cycbloom/probably-stolen-smart-stash/issues]Report an issue or suggest a translation fix[/url]
+[h2]Optional integrations[/h2]
+[list]
+[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3844812991]Artisan Workshop[/url]
+[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3836042396]Brewing Convenience[/url]
+[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3857283689]Charging Hub[/url]
+[/list]
+No required mods. Works with existing saves.
+
+MIT License · [url=https://github.com/Cycbloom/probably-stolen-smart-stash]Source on GitHub[/url]
