@@ -25,8 +25,18 @@ namespace SmartStash
             if (owner == null || !(owner.IsTag(RatTrap.MOUSE_TRAP_TAG) || owner.identifier == "mouse_trap")) return false;
             return grid is GameSlotInventory && (grid.IsTag(RatTrap.MOUSE_TRAP_TAG) || Role(grid) == "trap");
         }
+        internal static bool ExternalOutput(GameInventory grid)
+        {
+            if (grid == null) return false;
+            GameItem owner = grid.GetParentItem();
+            return owner != null && ExternalOutput(owner.identifier, grid.identifier);
+        }
+        internal static bool ExternalOutput(string ownerId, string gridId)
+        {
+            return ownerId == "arr_auto_rat_ranch" && gridId == "arr_meat_0";
+        }
         internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients" || MouseTrap(grid); }
-        internal static bool Output(GameInventory grid) { return Role(grid) == "output"; }
+        internal static bool Output(GameInventory grid) { return Role(grid) == "output" || ExternalOutput(grid); }
         internal static bool FurnaceInput(GameInventory grid)
         {
             if (!Input(grid)) return false;

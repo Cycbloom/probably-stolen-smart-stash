@@ -187,7 +187,7 @@ namespace SmartStash
             var item = grid.GetParentItem();
             string role = MachineAreas.Role(grid);
             bool mouseTrap = MachineAreas.MouseTrap(grid);
-            bool output = role == "output" || (role.Length == 0 && grid.IsInsertLocked() && !grid.IsRemoveLocked());
+            bool output = role == "output" || MachineAreas.ExternalOutput(grid) || (role.Length == 0 && grid.IsInsertLocked() && !grid.IsRemoveLocked());
             return AreaPolicy.SafeSource(true, MachineAreas.Input(grid) || (item != null && item.IsGameItemType("MACHINE")), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None, mouseTrap);
         }
         internal static bool IsContainerBody(GameItem item)
@@ -288,6 +288,7 @@ namespace SmartStash
             if (packingSection == "storage") return p.GetDisplayName(false) + " / " + Loc.Get("pack_input");
             string role = MachineAreas.Label(MachineAreas.Role(grid));
             if (p != null && role.Length == 0 && MachineAreas.MouseTrap(grid)) role = MachineAreas.Label("trap");
+            if (p != null && role.Length == 0 && MachineAreas.ExternalOutput(grid)) role = MachineAreas.Label("output");
             if (p != null && role.Length > 0) return p.GetDisplayName(false) + " / " + role;
             return p == null ? (Key(grid) ?? Loc.Get("storage_temp")) : p.GetDisplayName(false) + " / " + (grid.identifier ?? Loc.Get("storage_slot"));
         }

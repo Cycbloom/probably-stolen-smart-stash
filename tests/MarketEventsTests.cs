@@ -85,7 +85,20 @@ internal static class MarketEventsTests
         CounterPolicies();
         VendingHoldMarkup();
         VendingRechillToFridge();
+        ExternalMachineOutputs();
         return checks;
+    }
+
+    private static void ExternalMachineOutputs()
+    {
+        Check(MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_0"),
+            "Auto Rat Ranch meat vault arr_meat_0 is recognized as a safe external output");
+        Check(!MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_1"),
+            "legacy recovery pages of Auto Rat Ranch are not treated as the active meat vault");
+        Check(!MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_logistics_bay"),
+            "Auto Rat Ranch logistics bay is not treated as an output");
+        Check(!MachineAreas.ExternalOutput("furnace", "arr_meat_0"),
+            "unrelated machines do not match Auto Rat Ranch meat vault");
     }
 
     private static void ModifierCalculation()

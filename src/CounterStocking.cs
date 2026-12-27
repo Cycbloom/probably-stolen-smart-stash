@@ -240,8 +240,9 @@ namespace SmartStash
             foreach (var grid in Storage.Collect())
             {
                 ColdZone cold = Fridge.Zone(grid);
+                bool externalOutput = MachineAreas.ExternalOutput(grid);
                 if (grid == counter || roots.TryGetValue(grid, out var root) && (root == "frontInv" || root == "showcase") ||
-                    (cold == ColdZone.None ? !PackingMachine.OrdinaryStorage(grid) : PackingMachine.Contains(grid))) continue;
+                    (!externalOutput && (cold == ColdZone.None ? !PackingMachine.OrdinaryStorage(grid) : PackingMachine.Contains(grid)))) continue;
                 var key = Storage.Key(grid);
                 var access = Storage.Access(grid, key);
                 if (!access.Remove || !Storage.Accessible(grid, false)) continue;
