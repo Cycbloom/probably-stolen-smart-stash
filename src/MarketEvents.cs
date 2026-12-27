@@ -26,6 +26,19 @@ namespace SmartStash
             return MarketDownPolicy.Defer;
         }
 
+        internal static int ClampThreshold(int value)
+        {
+            if (value <= 0) return 0;
+            if (value >= 100) return 100;
+            return value;
+        }
+
+        internal static bool IsDiscounted(int eventMod, int thresholdPercent = 0)
+        {
+            int threshold = ClampThreshold(thresholdPercent);
+            return threshold == 0 ? eventMod < 0 : eventMod <= -threshold;
+        }
+
         internal static int ItemModifier(GameItem item)
         {
             if (item == null) return 0;
@@ -102,14 +115,14 @@ namespace SmartStash
             return parts.Count == 0 ? emptyText : string.Join(" · ", parts.ToArray());
         }
 
-        internal static bool ShouldSkipCounter(int eventMod, MarketDownPolicy downPolicy)
+        internal static bool ShouldSkipCounter(int eventMod, MarketDownPolicy downPolicy, int thresholdPercent = 0)
         {
-            return downPolicy == MarketDownPolicy.Skip && eventMod < 0;
+            return downPolicy == MarketDownPolicy.Skip && IsDiscounted(eventMod, thresholdPercent);
         }
 
-        internal static bool IsDeferredCounter(int eventMod, MarketDownPolicy downPolicy)
+        internal static bool IsDeferredCounter(int eventMod, MarketDownPolicy downPolicy, int thresholdPercent = 0)
         {
-            return downPolicy == MarketDownPolicy.Defer && eventMod < 0;
+            return downPolicy == MarketDownPolicy.Defer && IsDiscounted(eventMod, thresholdPercent);
         }
 
         internal static int CounterMarkupPriority(int eventMod, bool preferMarkup)
@@ -120,6 +133,11 @@ namespace SmartStash
         internal static bool ShouldHoldFromVending(int eventMod, bool holdMarkupForCounter)
         {
             return holdMarkupForCounter && eventMod > 0;
+        }
+
+        internal static bool ShouldRecallFromVending(int eventMod, bool recallMarkupFromVending)
+        {
+            return recallMarkupFromVending && eventMod > 0;
         }
     }
 }

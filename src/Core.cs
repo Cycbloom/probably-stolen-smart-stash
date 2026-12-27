@@ -80,8 +80,8 @@ namespace SmartStash
     internal static class Settings
     {
         private static ConfigEntry<string> stashKey, configKey, counterKey;
-        private static ConfigEntry<bool> vendingEnabled, counterRoundDownAutoDefault, counterPreferMarkupDefault, vendingHoldMarkupDefault, vendingRechillWarmDefault;
-        private static ConfigEntry<int> counterCrimeDefault, counterRoundDownDefault, counterMarketDownDefault;
+        private static ConfigEntry<bool> vendingEnabled, counterRoundDownAutoDefault, counterPreferMarkupDefault, vendingHoldMarkupDefault, vendingRechillWarmDefault, vendingRecallMarkupDefault;
+        private static ConfigEntry<int> counterCrimeDefault, counterRoundDownDefault, counterMarketDownDefault, counterMarketDownThresholdDefault;
         internal const string StashKeySetting = "keybind";
         internal const string ConfigKeySetting = "configkey";
         internal const string CounterKeySetting = "counter_keybind";
@@ -89,9 +89,11 @@ namespace SmartStash
         internal const string CounterRoundDownKey = "counter_round_down_credits";
         internal const string CounterRoundDownAutoKey = "counter_round_down_auto";
         internal const string CounterMarketDownKey = "counter_market_down";
+        internal const string CounterMarketDownThresholdKey = "counter_market_down_threshold";
         internal const string CounterPreferMarkupKey = "counter_prefer_markup";
         internal const string VendingHoldMarkupKey = "vending_hold_markup";
         internal const string VendingRechillWarmKey = "vending_rechill_warm";
+        internal const string VendingRecallMarkupKey = "vending_recall_markup";
         internal const string LegacyCounterRoundDownKey = "counter_round_down_limit";
         private const int DefaultRoundDownCredits = 10;
         internal static KeyCode StashKey { get { return stashBinding.Read(stashKey?.Value, KeyCode.Tab); } }
@@ -156,6 +158,21 @@ namespace SmartStash
                     ModHelper.SetModDataInt(Core.Id, CounterMarketDownKey, clamped);
             }
         }
+        internal static int CounterMarketDownThreshold
+        {
+            get
+            {
+                int fallback = counterMarketDownThresholdDefault?.Value ?? 0;
+                return MarketEvents.ClampThreshold(ModHelper.GetModDataInt(Core.Id, CounterMarketDownThresholdKey, fallback));
+            }
+            set
+            {
+                int clamped = MarketEvents.ClampThreshold(value);
+                if (PlayerStore.Instance == null) counterMarketDownThresholdDefault?.Set(clamped);
+                else if (ModHelper.GetModDataInt(Core.Id, CounterMarketDownThresholdKey, int.MinValue) != clamped)
+                    ModHelper.SetModDataInt(Core.Id, CounterMarketDownThresholdKey, clamped);
+            }
+        }
         internal static bool CounterPreferMarkup
         {
             get { return ModHelper.GetModDataBool(Core.Id, CounterPreferMarkupKey, counterPreferMarkupDefault?.Value ?? true); }
@@ -170,6 +187,11 @@ namespace SmartStash
         {
             get { return ModHelper.GetModDataBool(Core.Id, VendingRechillWarmKey, vendingRechillWarmDefault?.Value ?? true); }
             set { SetSaveBool(VendingRechillWarmKey, vendingRechillWarmDefault, value, true); }
+        }
+        internal static bool VendingRecallMarkup
+        {
+            get { return ModHelper.GetModDataBool(Core.Id, VendingRecallMarkupKey, vendingRecallMarkupDefault?.Value ?? true); }
+            set { SetSaveBool(VendingRecallMarkupKey, vendingRecallMarkupDefault, value, true); }
         }
         private static void SetSaveBool(string key, ConfigEntry<bool> fallback, bool value, bool bumpRevision)
         {
@@ -194,6 +216,7 @@ namespace SmartStash
                 Enabled = VendingEnabled,
                 HoldMarkupForCounter = VendingHoldMarkup,
                 RechillWarmFromVending = VendingRechillWarm,
+                RecallMarkupFromVending = VendingRecallMarkup,
                 Minimum = Minimum,
                 Relative = Relative,
                 LowCap = LowCap,
@@ -251,6 +274,8 @@ namespace SmartStash
                 () => Loc.Get("counter_round_down_help"), false);
             counterMarketDownDefault = c.Define(CounterMarketDownKey, (int)MarketDownPolicy.Skip, "Counter Stocking / 顾客上货",
                 () => Loc.Get("counter_market_down"), null, null, () => Loc.Get("counter_market_down_help"), false);
+            counterMarketDownThresholdDefault = c.Define(CounterMarketDownThresholdKey, 0, "Counter Stocking / 顾客上货",
+                () => Loc.Get("counter_market_down_threshold"), null, null, () => Loc.Get("counter_market_down_threshold_help"), false);
             counterPreferMarkupDefault = c.Define(CounterPreferMarkupKey, true, "Counter Stocking / 顾客上货",
                 () => Loc.Get("counter_prefer_markup"), () => Loc.Get("counter_prefer_markup_help"), false);
             vendingEnabled = c.Define("vending", true, Section, () => Loc.Get("option_vending"), () => Loc.Get("option_vending_help"), false);
@@ -258,6 +283,8 @@ namespace SmartStash
                 () => Loc.Get("restock_hold_markup"), () => Loc.Get("restock_hold_markup_help"), false);
             vendingRechillWarmDefault = c.Define(VendingRechillWarmKey, true, Section,
                 () => Loc.Get("restock_rechill_warm"), () => Loc.Get("restock_rechill_warm_help"), false);
+            vendingRecallMarkupDefault = c.Define(VendingRecallMarkupKey, true, Section,
+                () => Loc.Get("restock_recall_markup"), () => Loc.Get("restock_recall_markup_help"), false);
             ModHelper.AddGameOptionSection(Core.Id, "stock", () => Loc.Get("option_vending_title"));
             Slider("min_score", () => Loc.Get("option_min"), () => Minimum, v => Minimum = v, 500, false);
             Slider("rel_floor", () => Loc.Get("option_relative"), () => Relative, v => Relative = v, 100, true);
@@ -281,6 +308,7 @@ namespace SmartStash
             SaveStockValue("cap_low", LowCap); SaveStockValue("cap_high", HighCap);
             VendingHoldMarkup = options.HoldMarkupForCounter;
             VendingRechillWarm = options.RechillWarmFromVending;
+            VendingRecallMarkup = options.RecallMarkupFromVending;
         }
         private static void SaveStockValue(string key, float value)
         {

@@ -29,11 +29,12 @@ namespace SmartStash
         {
             if (grid == null) return false;
             GameItem owner = grid.GetParentItem();
-            return owner != null && ExternalOutput(owner.identifier, grid.identifier);
+            return owner != null && ExternalOutput(owner.identifier, grid.identifier, grid.GetType().FullName);
         }
-        internal static bool ExternalOutput(string ownerId, string gridId)
+        internal static bool ExternalOutput(string ownerId, string gridId, string gridTypeName = "")
         {
-            return ownerId == "arr_auto_rat_ranch" && gridId == "arr_meat_0";
+            return (ownerId == "arr_auto_rat_ranch" && gridId == "arr_meat_0") ||
+                (ownerId == "auto_fish_farm" && gridTypeName == "AutoFishFarm.FishFarmProductVault");
         }
         internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients" || MouseTrap(grid); }
         internal static bool Output(GameInventory grid) { return Role(grid) == "output" || ExternalOutput(grid); }

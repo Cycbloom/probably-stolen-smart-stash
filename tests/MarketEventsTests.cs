@@ -58,7 +58,8 @@ internal static class MarketEventsTests
     }
 
     private static RouteItem Item(string id, string source, int units, int marketMod = 0,
-        int chill = 0, int freeze = 0, ColdZone sourceCold = ColdZone.None, bool coldReady = false, bool sourceVending = false)
+        int chill = 0, int freeze = 0, ColdZone sourceCold = ColdZone.None, bool coldReady = false,
+        bool sourceVending = false, bool vendingRechillOnly = false)
     {
         return new RouteItem
         {
@@ -75,6 +76,7 @@ internal static class MarketEventsTests
             SourceCold = sourceCold,
             ColdReady = coldReady,
             SourceVending = sourceVending,
+            VendingRechillOnly = vendingRechillOnly,
             Sellable = true
         };
     }
@@ -85,20 +87,9 @@ internal static class MarketEventsTests
         CounterPolicies();
         VendingHoldMarkup();
         VendingRechillToFridge();
+        VendingRecallMarkup();
         ExternalMachineOutputs();
         return checks;
-    }
-
-    private static void ExternalMachineOutputs()
-    {
-        Check(MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_0"),
-            "Auto Rat Ranch meat vault arr_meat_0 is recognized as a safe external output");
-        Check(!MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_1"),
-            "legacy recovery pages of Auto Rat Ranch are not treated as the active meat vault");
-        Check(!MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_logistics_bay"),
-            "Auto Rat Ranch logistics bay is not treated as an output");
-        Check(!MachineAreas.ExternalOutput("furnace", "arr_meat_0"),
-            "unrelated machines do not match Auto Rat Ranch meat vault");
     }
 
     private static void ModifierCalculation()
@@ -112,6 +103,20 @@ internal static class MarketEventsTests
         Check(MarketEvents.ItemModifier(new[] { "HOUSEHOLD_GOOD" }, effects) == -30, "single discounted tag returns negative modifier");
         Check(MarketEvents.ItemModifier(new[] { "FOOD", "WATER" }, effects) == 15, "multi-tag item sums overlapping event modifiers");
         Check(MarketEvents.ItemModifier(new[] { "TOOL" }, effects) == 0, "unaffected tag returns zero");
+        // Same category with simultaneous markup and discount events sums to net modifier.
+        var sameCategoryOverlap = new[]
+        {
+            new MarketTagEffect { Tag = "FOOD", Value = 30 },
+            new MarketTagEffect { Tag = "FOOD", Value = -20 }
+        };
+        Check(MarketEvents.ItemModifier(new[] { "FOOD" }, sameCategoryOverlap) == 10, "same-category +30% and -20% nets to +10%");
+        var sameCategoryCancel = new[]
+        {
+            new MarketTagEffect { Tag = "FOOD", Value = 20 },
+            new MarketTagEffect { Tag = "FOOD", Value = -20 }
+        };
+        Check(MarketEvents.ItemModifier(new[] { "FOOD" }, sameCategoryCancel) == 0, "equal opposite events on same category cancel to 0%");
+
         Check(MarketEvents.FormatSummary(Array.Empty<MarketTagEffect>(), t => t, "none") == "none", "empty summary uses empty text");
         string text = MarketEvents.FormatSummary(effects, t => t, "none");
         Check(text.Contains("HOUSEHOLD_GOOD -30%") && text.Contains("FOOD +25%"), "summary formats positive and negative percentages");
@@ -128,6 +133,13 @@ internal static class MarketEventsTests
         Check(MarketEvents.ShouldSkipCounter(-20, MarketDownPolicy.Skip), "Skip excludes discounted items");
         Check(!MarketEvents.ShouldSkipCounter(0, MarketDownPolicy.Skip), "Skip keeps neutral items");
         Check(!MarketEvents.ShouldSkipCounter(20, MarketDownPolicy.Skip), "Skip keeps marked-up items");
+
+        Check(MarketEvents.ClampThreshold(-10) == 0 && MarketEvents.ClampThreshold(150) == 100, "threshold clamps to 0..100");
+        Check(!MarketEvents.ShouldSkipCounter(-14, MarketDownPolicy.Skip, 15), "threshold 15 allows -14% discount");
+        Check(MarketEvents.ShouldSkipCounter(-15, MarketDownPolicy.Skip, 15), "threshold 15 skips -15% discount");
+        Check(MarketEvents.ShouldSkipCounter(-25, MarketDownPolicy.Skip, 15), "threshold 15 skips -25% discount");
+        Check(!MarketEvents.IsDeferredCounter(-10, MarketDownPolicy.Defer, 15), "threshold 15 does not defer -10% discount");
+        Check(MarketEvents.IsDeferredCounter(-15, MarketDownPolicy.Defer, 15), "threshold 15 defers -15% discount");
 
         Check(MarketEvents.IsDeferredCounter(-15, MarketDownPolicy.Defer), "Defer marks discounted items as deferred");
         Check(!MarketEvents.IsDeferredCounter(10, MarketDownPolicy.Defer), "Defer does not defer marked-up items");
@@ -167,7 +179,7 @@ internal static class MarketEventsTests
         var chill = Target("chill", cold: ColdZone.Chill);
         var freeze = Target("freeze", cold: ColdZone.Freeze);
         var storage = Target("misc", fallback: true);
-        var warmNudka = Item("nudka", "vending", 1, chill: 10, freeze: 30, sourceVending: true);
+        var warmNudka = Item("nudka", "vending", 1, chill: 10, freeze: 30, sourceVending: true, vendingRechillOnly: true);
         var space = new Space { Free = { ["vending"] = 0, ["chill"] = 5, ["freeze"] = 5, ["misc"] = 5 }, CreditSources = true };
         var opts = new StockOptions { Enabled = true, RechillWarmFromVending = true, LowCap = 2, HighCap = 2 };
 
@@ -176,7 +188,7 @@ internal static class MarketEventsTests
             "warm vending item returns to highest-bonus fridge compartment");
 
         // 2. When all fridges are full, warm vending item stays in vending and NEVER falls back to ordinary storage.
-        var warmDrink = Item("cola", "vending", 1, chill: 15, freeze: 0, sourceVending: true);
+        var warmDrink = Item("cola", "vending", 1, chill: 15, freeze: 0, sourceVending: true, vendingRechillOnly: true);
         var fullSpace = new Space { Free = { ["vending"] = 0, ["chill"] = 0, ["freeze"] = 0, ["misc"] = 10 } };
         var receipts = AreaPolicy.Sort(new List<RouteItem> { warmDrink }, new List<RouteTarget> { vending, chill, freeze, storage }, fullSpace, opts).ToList();
         Check(warmDrink.Remaining == 1 && fullSpace.Existing(storage, "cola") == 0,
@@ -186,7 +198,7 @@ internal static class MarketEventsTests
 
         // 3. Rotation: full vending has warm drink, fridge has chilled drink + 1 free slot.
         //    Warm drink moves to fridge, freeing vending slot for chilled drink in one pass.
-        var warm = Item("warm_soda", "vending", 1, chill: 15, freeze: 0, sourceVending: true);
+        var warm = Item("warm_soda", "vending", 1, chill: 15, freeze: 0, sourceVending: true, vendingRechillOnly: true);
         var ready = Item("cold_soda", "chill", 1, chill: 15, freeze: 0, sourceCold: ColdZone.Chill, coldReady: true);
         var rotateSpace = new Space { Free = { ["vending"] = 0, ["chill"] = 1 }, CreditSources = true };
         rotateSpace.Stock["vending:warm_soda"] = 1;
@@ -196,11 +208,58 @@ internal static class MarketEventsTests
             "one sort rotates warm vending food into fridge and chilled fridge food into freed vending slot");
 
         // 4. Disabled option leaves warm vending item untouched.
-        var warmOff = Item("cola_off", "vending", 1, chill: 15, freeze: 0, sourceVending: true);
+        var warmOff = Item("cola_off", "vending", 1, chill: 15, freeze: 0, sourceVending: true, vendingRechillOnly: true);
         var offSpace = new Space { Free = { ["chill"] = 5 } };
         opts.RechillWarmFromVending = false;
         AreaPolicy.Sort(new List<RouteItem> { warmOff }, new List<RouteTarget> { vending, chill }, offSpace, opts).ToList();
         Check(warmOff.Remaining == 1 && offSpace.Existing(chill, "cola_off") == 0,
             "disabling RechillWarmFromVending leaves warm vending items in place");
+    }
+
+    private static void VendingRecallMarkup()
+    {
+        var vending = Target("vending", vending: true, powered: true);
+        var otherVending = Target("vending2", vending: true, powered: true);
+        var storage = Target("storage", fallback: true);
+        var markedUp = Item("luxury_meat", "vending", 2, marketMod: 35, sourceVending: true, vendingRechillOnly: false);
+        var space = new Space { Free = { ["vending"] = 0, ["vending2"] = 5, ["storage"] = 5 }, CreditSources = true };
+        var opts = new StockOptions { Enabled = true, HoldMarkupForCounter = true, RecallMarkupFromVending = true, LowCap = 2, HighCap = 2 };
+
+        AreaPolicy.Sort(new List<RouteItem> { markedUp }, new List<RouteTarget> { vending, otherVending, storage }, space, opts).ToList();
+        Check(markedUp.Remaining == 0 && space.Existing(storage, "luxury_meat") == 2 && space.Existing(otherVending, "luxury_meat") == 0,
+            "marked-up vending stock recalls to non-vending storage and never moves to another vending machine");
+
+        // When storage is full, marked-up vending stock stays in vending instead of disappearing.
+        var markedUpFull = Item("luxury_meat2", "vending", 1, marketMod: 35, sourceVending: true, vendingRechillOnly: false);
+        var fullSpace = new Space { Free = { ["vending"] = 0, ["vending2"] = 5, ["storage"] = 0 } };
+        var receipts = AreaPolicy.Sort(new List<RouteItem> { markedUpFull }, new List<RouteTarget> { vending, otherVending, storage }, fullSpace, opts).ToList();
+        Check(markedUpFull.Remaining == 1 && fullSpace.Existing(otherVending, "luxury_meat2") == 0,
+            "marked-up vending item stays in place when non-vending storage is full");
+        Check(receipts.Any(r => r.Item == markedUpFull && r.Reason == "reason_vending_keep"),
+            "unrecalled vending item reports reason_vending_keep");
+
+        // Disabled RecallMarkupFromVending leaves marked-up vending item untouched.
+        var markedUpOff = Item("luxury_meat3", "vending", 1, marketMod: 35, sourceVending: true, vendingRechillOnly: false);
+        var offSpace = new Space { Free = { ["storage"] = 5 } };
+        opts.RecallMarkupFromVending = false;
+        AreaPolicy.Sort(new List<RouteItem> { markedUpOff }, new List<RouteTarget> { vending, storage }, offSpace, opts).ToList();
+        Check(markedUpOff.Remaining == 1 && offSpace.Existing(storage, "luxury_meat3") == 0,
+            "disabling RecallMarkupFromVending leaves marked-up vending stock in place");
+    }
+
+    private static void ExternalMachineOutputs()
+    {
+        Check(MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_0"),
+            "Auto Rat Ranch meat vault arr_meat_0 is recognized as a safe external output");
+        Check(!MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_1"),
+            "legacy recovery pages of Auto Rat Ranch are not treated as the active meat vault");
+        Check(!MachineAreas.ExternalOutput("arr_auto_rat_ranch", "arr_meat_logistics_bay"),
+            "Auto Rat Ranch logistics bay is not treated as an output");
+        Check(!MachineAreas.ExternalOutput("furnace", "arr_meat_0"),
+            "unrelated machines do not match Auto Rat Ranch meat vault");
+        Check(MachineAreas.ExternalOutput("auto_fish_farm", "", "AutoFishFarm.FishFarmProductVault"),
+            "Auto Fish Farm product vault is recognized as a safe external output");
+        Check(!MachineAreas.ExternalOutput("auto_fish_farm", "tank_0", "AutoFishFarm.FishFarmTankGrid"),
+            "Auto Fish Farm tank grids are not treated as outputs");
     }
 }

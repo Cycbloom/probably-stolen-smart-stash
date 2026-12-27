@@ -68,6 +68,10 @@ counter_market_down_defer,Defer to Last
 counter_market_down_help,"Controls how counter stocking handles items whose net active market event modifier is negative."
 counter_market_down_saved,Discounted category policy saved: {0}
 counter_market_down_skip,Skip Strictly
+counter_market_down_threshold,Discount Trigger Threshold (%)
+counter_market_down_threshold_help,"0 triggers on any net discount (< 0%). Enter e.g. 15 to only skip or defer items discounted by -15% or more."
+counter_market_down_threshold_invalid,Enter a whole number between 0 and 100.
+counter_market_down_threshold_saved,Discount threshold saved: {0}%
 counter_market_none,No active price events
 counter_market_saved,Market event setting saved
 counter_market_today,Today's market events: {0}
@@ -88,6 +92,7 @@ counter_round_down_credits,Manual Round-Down Limit (Credits)
 counter_round_down_help,Used when automatic calculation is off. Enter 0 to stay within budget when you press {0} twice quickly.
 counter_round_down_invalid,Enter a whole number of 0 or more.
 counter_round_down_saved,Round-down limit saved: {0}
+counter_skipped_by_market,"Skipped {0} candidate item(s) discounted by today's market events; no other eligible stock found."
 crate_help,Unlocked supply crates allow Take Out by default. Press {0} to sort their contents. You can turn Take Out off here.
 current_purpose,Current settings: {0}
 custom_preserved,Your custom rule is saved. Choose a category above to replace it.
@@ -268,6 +273,8 @@ restock_low,Low sale chance limit per item (0 = unlimited)
 restock_min,Minimum restock score (0 = off)
 restock_off,Enable vending restock in the mod options.
 restock_paused,Restocking paused
+restock_recall_markup,Recall Marked-Up Vending Stock to Storage
+restock_recall_markup_help,"When sorting, pull items with a positive market event modifier out of vending machines back into storage so you can sell them at the counter for more."
 restock_rechill_warm,Return Unchilled Vending Food to Fridge
 restock_rechill_warm_help,"When sorting, pull chillable or freezable items that lost their cold bonus out of vending machines and back into an available fridge compartment."
 restock_relative,Minimum % of best score (0 = off)

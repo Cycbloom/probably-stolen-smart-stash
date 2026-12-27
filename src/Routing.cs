@@ -33,6 +33,7 @@ namespace SmartStash
         internal object OutputMachine;
         internal bool SourceMouseTrap;
         internal bool SourceVending;
+        internal bool VendingRechillOnly;
         internal int MarketMod;
         internal double Multiplier;
         internal bool Sellable;
@@ -87,6 +88,7 @@ namespace SmartStash
         internal bool Enabled;
         internal bool HoldMarkupForCounter;
         internal bool RechillWarmFromVending;
+        internal bool RecallMarkupFromVending;
         internal double Minimum, Relative;
         internal int LowCap, HighCap;
         internal bool Same(StockOptions other)
@@ -94,6 +96,7 @@ namespace SmartStash
             return other != null && Enabled == other.Enabled &&
                 HoldMarkupForCounter == other.HoldMarkupForCounter &&
                 RechillWarmFromVending == other.RechillWarmFromVending &&
+                RecallMarkupFromVending == other.RecallMarkupFromVending &&
                 Minimum == other.Minimum && Relative == other.Relative &&
                 LowCap == other.LowCap && HighCap == other.HighCap;
         }

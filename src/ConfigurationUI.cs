@@ -94,6 +94,7 @@ namespace SmartStash
             string marketSummary = MarketEvents.FormatSummary(MarketEvents.ActiveTagSummary(), TypeName, Loc.Get("counter_market_none"));
             b.AddLabel(Loc.Get("counter_market_today", marketSummary)); b.Last.SetTextColor(Accent);
             CounterLimitFields.Add(b, Settings.CounterMarketDownKey, message => status?.SetText(message));
+            CounterLimitFields.Add(b, Settings.CounterMarketDownThresholdKey, message => status?.SetText(message));
             CounterLimitFields.Add(b, Settings.CounterPreferMarkupKey, message => status?.SetText(message));
             CounterLimitFields.Add(b, Settings.CounterCrimeKey, message => status?.SetText(message));
             CounterLimitFields.Add(b, Settings.CounterRoundDownAutoKey, message => status?.SetText(message));
@@ -382,6 +383,12 @@ namespace SmartStash
                 status.SetText(Loc.Get("restock_saved"));
             });
             b.AddLabel(Loc.Get("restock_rechill_warm_help")); b.Last.SetTextColor(Muted);
+            b.AddToggle(Loc.Get("restock_recall_markup"), stock.RecallMarkupFromVending, on =>
+            {
+                var next = Settings.StockSnapshot(); next.RecallMarkupFromVending = on; Settings.SaveStock(next);
+                status.SetText(Loc.Get("restock_saved"));
+            });
+            b.AddLabel(Loc.Get("restock_recall_markup_help")); b.Last.SetTextColor(Muted);
         }
         private static void StockSlider(CustomUIBuilder b, string name, int value, int max, Action<StockOptions, int> update)
         {

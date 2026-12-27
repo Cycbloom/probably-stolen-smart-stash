@@ -68,6 +68,10 @@ counter_market_down_defer,放到最后兜底
 counter_market_down_help,控制当日市场事件净修正为负（降价）的品类如何参与柜台智能上货。
 counter_market_down_saved,已保存降价品类策略：{0}
 counter_market_down_skip,严格跳过
+counter_market_down_threshold,降价触发阈值（%）
+counter_market_down_threshold_help,填 0 表示只要净降价（小于 0%）就触发；填 15 表示净降幅达到 -15% 及以上才跳过或兜底。
+counter_market_down_threshold_invalid,请输入 0 到 100 之间的整数。
+counter_market_down_threshold_saved,已保存降价触发阈值：{0}%
 counter_market_none,今日无市场价格事件
 counter_market_saved,已保存市场事件设置
 counter_market_today,今日市场事件：{0}
@@ -88,6 +92,7 @@ counter_round_down_credits,手动抹零上限（信用点）
 counter_round_down_help,关闭自动计算后生效。填 0 时，快速双按 {0} 也不会抹零。
 counter_round_down_invalid,请输入大于或等于 0 的整数。
 counter_round_down_saved,已保存抹零上限：{0}
+counter_skipped_by_market,有 {0} 件候选货因今日市场降价被跳过，无其他可上柜商品。
 crate_help,物资箱已解锁：默认只允许拿出。按 {0} 将箱内物品归入已设置的区域；可手动关闭拿出。
 current_purpose,当前设置：{0}
 custom_preserved,之前的自定义分类已原样保留。选择上面的用途即可改用简单分类。
@@ -268,6 +273,8 @@ restock_low,低成交率物品每种上限（0=不限）
 restock_min,最低补货分数（0=不限制）
 restock_off,售货机自动补货开关已关闭，可在游戏模组设置中开启。
 restock_paused,补货暂停
+restock_recall_markup,售货机今日涨价品自动召回仓库
+restock_recall_markup_help,整理时，把售货机中当日净涨价的商品抽回普通储藏区或冰箱，留给柜台高价卖给顾客；仓库满则留在原处。
 restock_rechill_warm,售货机失温食物自动回冰箱重冻
 restock_rechill_warm_help,整理时，把售货机中可冷藏/冷冻但已失去冰冻加成的物品抽回有空位的冰箱重新加工；冰箱满则留在原处。
 restock_relative,相对最佳候选下界 %（0=不限制）

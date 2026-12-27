@@ -22,8 +22,10 @@ namespace SmartStash
             if (__2.Key == Settings.ConfigKeySetting || __2.Key == Settings.CounterKeySetting) return false;
             if (__2.Key == Settings.CounterRoundDownKey || __2.Key == Settings.LegacyCounterRoundDownKey || __2.Key == SharedStockExclusions.ConfigKey) return false;
             if (__2.Key != Settings.CounterCrimeKey && __2.Key != Settings.CounterRoundDownAutoKey &&
-                __2.Key != Settings.CounterMarketDownKey && __2.Key != Settings.CounterPreferMarkupKey &&
-                __2.Key != Settings.VendingHoldMarkupKey && __2.Key != Settings.VendingRechillWarmKey) return true;
+                __2.Key != Settings.CounterMarketDownKey && __2.Key != Settings.CounterMarketDownThresholdKey &&
+                __2.Key != Settings.CounterPreferMarkupKey &&
+                __2.Key != Settings.VendingHoldMarkupKey && __2.Key != Settings.VendingRechillWarmKey &&
+                __2.Key != Settings.VendingRecallMarkupKey) return true;
             Add(__0, __2.Key);
             return false;
         }
@@ -37,6 +39,9 @@ namespace SmartStash
                 AddRoundDown(builder, feedback);
             else if (key == Settings.CounterMarketDownKey)
                 AddMarketDown(builder, feedback);
+            else if (key == Settings.CounterMarketDownThresholdKey)
+                AddNumber(builder, key, "counter_market_down_threshold_help", "counter_market_down_threshold_saved", "counter_market_down_threshold_invalid",
+                    () => Settings.CounterMarketDownThreshold, value => Settings.CounterMarketDownThreshold = value, feedback);
             else if (key == Settings.CounterPreferMarkupKey)
                 AddToggleSetting(builder, "counter_prefer_markup", "counter_prefer_markup_help",
                     () => Settings.CounterPreferMarkup, value => Settings.CounterPreferMarkup = value, feedback);
@@ -46,6 +51,9 @@ namespace SmartStash
             else if (key == Settings.VendingRechillWarmKey)
                 AddToggleSetting(builder, "restock_rechill_warm", "restock_rechill_warm_help",
                     () => Settings.VendingRechillWarm, value => Settings.VendingRechillWarm = value, feedback);
+            else if (key == Settings.VendingRecallMarkupKey)
+                AddToggleSetting(builder, "restock_recall_markup", "restock_recall_markup_help",
+                    () => Settings.VendingRecallMarkup, value => Settings.VendingRecallMarkup = value, feedback);
         }
 
         private static void AddMarketDown(CustomUIBuilder builder, Action<string> feedback)

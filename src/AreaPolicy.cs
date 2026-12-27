@@ -195,13 +195,14 @@ namespace SmartStash
                 foreach (var receipt in RouteLevels(finished, poweredVending, space, options, cooperative))
                     yield return receipt;
 
-            var vendingWarm = items.Where(i => i.SourceVending).ToList();
-            if (vendingWarm.Count > 0)
+            var vendingPull = items.Where(i => i.SourceVending).ToList();
+            if (vendingPull.Count > 0)
             {
                 bool freedVending = false;
-                if (options.RechillWarmFromVending && cold.Count > 0)
+                var rechillOnly = vendingPull.Where(i => i.VendingRechillOnly).ToList();
+                if (rechillOnly.Count > 0 && options.RechillWarmFromVending && cold.Count > 0)
                 {
-                    foreach (var item in vendingWarm.Where(Available))
+                    foreach (var item in rechillOnly.Where(Available))
                     {
                         var coldTargets = Destinations(item, cold, space);
                         if (coldTargets.Count > 0)
@@ -214,7 +215,20 @@ namespace SmartStash
                         }
                     }
                 }
-                foreach (var item in vendingWarm.Where(Available))
+                var recallMarkup = vendingPull.Where(i => !i.VendingRechillOnly && MarketEvents.ShouldRecallFromVending(i.MarketMod, options.RecallMarkupFromVending)).ToList();
+                if (recallMarkup.Count > 0)
+                {
+                    var nonVendingTargets = targets.Where(t => !t.Vending && !t.ProcessingInput && !t.Printer).ToList();
+                    if (nonVendingTargets.Count > 0)
+                    {
+                        foreach (var receipt in RouteLevels(recallMarkup, nonVendingTargets, space, options, cooperative))
+                        {
+                            if (receipt.Moved > 0) freedVending = true;
+                            yield return receipt;
+                        }
+                    }
+                }
+                foreach (var item in vendingPull.Where(Available))
                 {
                     item.HoldReason = "reason_vending_keep";
                     yield return new Receipt { Item = item, Reason = item.HoldReason };

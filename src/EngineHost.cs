@@ -164,10 +164,13 @@ namespace SmartStash
                 .Select(g => Target(g, rules[g], keys[g])).ToList();
             bool vendingEnabled = targets.Any(t => t.Vending);
             bool rechillFromVending = !report.Packing && report.Options.RechillWarmFromVending && targets.Any(t => t.Cold != ColdZone.None);
+            bool recallMarkupFromVending = !report.Packing && report.Options.RecallMarkupFromVending && targets.Any(t => !t.Vending && !t.ProcessingInput && !t.Printer);
             var sources = grids.Where(g => access[g].Remove && Storage.RemoveSupported(g)).ToList();
             if (packer != null && Storage.Access(packer.Output).Remove) sources.Add(packer.Output);
             if (packer != null && !keys.ContainsKey(packer.Output)) keys[packer.Output] = Storage.Key(packer.Output);
-            var vendingSources = rechillFromVending ? grids.Where(g => Vending.Machine(g) != null && !sources.Contains(g)).ToList() : new List<GameInventory>();
+            var vendingSources = (rechillFromVending || recallMarkupFromVending)
+                ? grids.Where(g => Vending.Machine(g) != null && !sources.Contains(g)).ToList()
+                : new List<GameInventory>();
             report.SourceKeys = new HashSet<string>(sources.Select(g => keys[g]));
             report.SourceCount = sources.Count; report.TargetCount = targets.Count;
             var parents = new HashSet<GameItem>(grids.Select(g => g.GetParentItem()).Where(Storage.IsContainerBody));
@@ -220,8 +223,10 @@ namespace SmartStash
                     if (item.parentInventory != source || item.unitCount <= 0 || !seen.Add(item)) continue;
                     int chillBonus = Fridge.Bonus(item, ColdZone.Chill);
                     int freezeBonus = Fridge.Bonus(item, ColdZone.Freeze);
-                    if (chillBonus <= 0 && freezeBonus <= 0) continue;
-                    if (Fridge.Ready(item, ColdZone.None)) continue;
+                    bool shouldRechill = rechillFromVending && (chillBonus > 0 || freezeBonus > 0) && !Fridge.Ready(item, ColdZone.None);
+                    int marketMod = recallMarkupFromVending ? MarketEvents.ItemModifier(item) : 0;
+                    bool shouldRecallMarkup = recallMarkupFromVending && MarketEvents.ShouldRecallFromVending(marketMod, true);
+                    if (!shouldRechill && !shouldRecallMarkup) continue;
                     var types = new List<string>(item.GetGameItemType());
                     if (item.state != null && item.state.dict != null) types.AddRange(item.state.dict.Keys.Where(k => !types.Contains(k)));
                     string name = needName ? item.GetDisplayName(false) ?? item.identifier : item.identifier;
@@ -230,9 +235,10 @@ namespace SmartStash
                     string text = !needText ? "" : name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray());
                     report.Items.Add(new RouteItem { Token = sourceKey + ":" + item.uniqueId, SourceKey = sourceKey,
                         Facts = new FilterFacts { Id = item.identifier, Name = name, Types = types, Text = text },
-                        HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount,
+                        HoldReason = hold, Units = item.unitCount, Remaining = item.unitCount, MarketMod = marketMod,
                         ChillBonus = chillBonus, FreezeBonus = freezeBonus,
                         SourceCold = ColdZone.None, ColdReady = false, SourceVending = true,
+                        VendingRechillOnly = shouldRechill && !shouldRecallMarkup,
                         Native = new NativeSource { Item = item, Grid = source } });
                     yield return null;
                 }
@@ -255,8 +261,9 @@ namespace SmartStash
         public Placement Put(RouteItem item, RouteTarget target, int requested)
         {
             var source = (NativeSource)item.Native; var grid = (GameInventory)target.Native;
-            bool vendingRechill = item.SourceVending && target.Cold != ColdZone.None;
-            if (Storage.IsSalesCounter(grid) || (!vendingRechill && !Storage.Access(source.Grid).Remove) || !Storage.Access(grid).Insert)
+            bool vendingRechill = item.SourceVending && item.VendingRechillOnly && target.Cold != ColdZone.None;
+            bool vendingRecall = item.SourceVending && !item.VendingRechillOnly && !target.Vending;
+            if (Storage.IsSalesCounter(grid) || (!(vendingRechill || vendingRecall) && !Storage.Access(source.Grid).Remove) || !Storage.Access(grid).Insert)
                 return new Placement { Reason = "reason_permission" };
             if (source.Item.parentInventory != source.Grid || !GeneralHelper.IsItemEffectivelyOwned(source.Item) || ItemPinHelper.IsPinned(source.Item) ||
                 !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "reason_source_changed" };
@@ -269,6 +276,8 @@ namespace SmartStash
                 return new Placement { Reason = "reason_cold_changed" };
             if (vendingRechill && Fridge.Ready(source.Item, ColdZone.None))
                 return new Placement { Reason = "reason_cold_changed" };
+            if (vendingRecall && MarketEvents.ItemModifier(source.Item) <= 0)
+                return new Placement { Reason = "reason_source_changed" };
             if (GraphUtils.FindParentEquals(grid, source.Item)) return new Placement { Reason = "reason_self" };
             requested = Math.Min(requested, source.Item.unitCount);
             if (requested <= 0) return new Placement { Reason = "reason_quantity" };
