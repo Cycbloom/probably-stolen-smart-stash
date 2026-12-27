@@ -203,6 +203,7 @@ internal static class MouseTrapTests
         try
         {
             storeField.SetValue(null, testStore);
+            Check(MachineAreas.ConfigTarget(trapSlot.GetParentItem(), null) == trapSlot, "hovering trap opens its bait slot");
             AreaAccess initial = Storage.Access(trapSlot);
             Check(!initial.Insert && !initial.Remove, "mouse trap defaults to inactive so spare/looted traps can still be sorted");
             Check(Storage.RemoveSupported(trapSlot), "mouse trap supports Take Out so caught rats can optionally be removed");
@@ -262,6 +263,21 @@ internal static class MouseTrapTests
             "non-cheese food is never put into a mouse trap");
         Check(wildRat.Remaining == 0 && !receipts.Any(r => (r.Target == trap1 || r.Target == trap2) && r.Item == wildRat && r.Moved > 0),
             "animal items are never stuffed into a mouse trap even though native slot accepts ANIMAL_ITEM_TAG");
+
+        var cheeseHome = StoreTarget("cheese", "FOOD");
+        cheeseHome.Rule.Receive = MouseTrapBait.BaitFilter();
+        foreach (bool cold in new[] { false, true })
+        {
+            var reserve = RouteItemFor(MouseTrapBait.BaitId, cheeseHome.Key, 2, false, "FOOD");
+            if (cold) { reserve.SourceCold = ColdZone.Chill; reserve.ChillBonus = 20; reserve.ColdReady = true; }
+            var empty = new MockSpace();
+            empty.Capacities[trap1.Key] = 1;
+            empty.Capacities[vending.Key] = 20;
+            var results = AreaPolicy.Sort(new List<RouteItem> { reserve },
+                new List<RouteTarget> { cheeseHome, vending, trap1 }, empty, new StockOptions { Enabled = true }).ToList();
+            Check(results.First(r => r.Moved > 0).Target == trap1 && empty.BaitStock[trap1.Key] == 1,
+                "bait before exact cheese home or cold vending");
+        }
 
         // 2. When Take Out is enabled on active trap: cheese stays in trap, caught rat is extracted out.
         var trappedBait = RouteItemFor(MouseTrapBait.BaitId, trap1.Key, 1, true, "FOOD", "PROCESSED_FOOD");

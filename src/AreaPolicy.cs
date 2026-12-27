@@ -195,6 +195,21 @@ namespace SmartStash
         {
             var targets = areas.Where(a => !a.Vending || options.Enabled).OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
             var cold = targets.Where(a => a.Cold != ColdZone.None).ToList();
+            // Reserve one unit per enabled trap before refrigeration, vending or exact-item storage.
+            var traps = targets.Where(t => t.MouseTrap).ToList();
+            if (traps.Count > 0)
+            {
+                foreach (var bait in items.Where(i => Available(i) && !i.SourceVending && !i.SourceMouseTrap && MouseTrapBait.IsBait(i.Facts)))
+                {
+                    foreach (var trap in traps)
+                    {
+                        if (bait.Remaining <= 0) break;
+                        if (trap.Key == bait.SourceKey || !Accepts(bait, trap) || space.Existing(trap, MouseTrapBait.BaitId) > 0) continue;
+                        foreach (var receipt in Routing.Run(new List<RouteItem> { bait }, new List<RouteTarget> { trap }, space, options, false))
+                            yield return receipt;
+                    }
+                }
+            }
             var poweredVending = targets.Where(a => a.Vending && a.VendingPowered).ToList();
             var finished = items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None).ToList();
             if (finished.Count > 0 && poweredVending.Count > 0)

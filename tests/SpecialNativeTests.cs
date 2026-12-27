@@ -32,6 +32,7 @@ internal static class SpecialNativeTests
     {
         SupplyCrates();
         FeedTests();
+        LabelTests();
         checks += FurnaceFluxTests.RunAll();
         checks += PrinterPolicyTests.RunAll();
         checks += MouseTrapTests.RunAll();
@@ -205,6 +206,43 @@ internal static class SpecialNativeTests
         var tag = new TagState(name, name) { valueEnabled = true, valueInt = value };
         item.modifiedState.dict[name] = tag;
         return tag;
+    }
+    private static void LabelTests()
+    {
+        var item = Item("packet_red_cigarette");
+        Set(item, "<unitCount>k__BackingField", 1);
+        var real = new ItemCondition { identifier = "counterfeitCigarette", compareValue = -50 };
+        var genuine = new ItemCondition { identifier = "genuineCigarette", compareValue = 0 };
+        var feature = new ItemFeature("CATEGORY_GENUINE_CIGARETTE");
+        feature.SetConditions(real, real);
+        item.itemFeatures.Add(feature);
+        var buyer = (StoreClient)FormatterServices.GetUninitializedObject(typeof(StoreClient));
+        using (var off = new CigaretteLabels(false, "FACTION_UPPER_LEVEL"))
+        using (var other = new CigaretteLabels(true, "FACTION_LOWER_LEVEL"))
+            Check(!off.CanRelabel(item) && !other.CanRelabel(item), "opt out and other factions unaffected");
+        using (var labels = new CigaretteLabels(true, "FACTION_UPPER_LEVEL"))
+        {
+            Check(labels.CanRelabel(item) && CigaretteLabels.Eligible(feature), "upper buyer counterfeit candidate");
+            labels.Apply(item, feature, genuine);
+            Check(feature.realCondition == real && feature.GetCurrentItemCondition() == genuine &&
+                !CigaretteLabels.Eligible(feature), "only public label changes");
+            buyer.canClientExposeFeature = (f, c) => true;
+            Check(buyer.CanClientExposeThisFeature(feature), "native detection rejects fake label");
+            buyer.canClientExposeFeature = (f, c) => false;
+            Check(!buyer.CanClientExposeThisFeature(feature), "buyer without detection accepts label");
+        }
+        Check(feature.GetCurrentItemCondition() == real, "unselected label restored");
+        feature.fakeCondition = genuine;
+        feature.SetExposed(true);
+        using (var labels = new CigaretteLabels(true, "FACTION_UPPER_LEVEL"))
+            labels.Apply(item, feature, genuine);
+        Check(feature.IsExposed() && feature.fakeCondition == genuine, "rollback restores exposure and prior label");
+        using (var labels = new CigaretteLabels(true, "FACTION_UPPER_LEVEL"))
+        {
+            labels.Apply(item, feature, genuine);
+            labels.Keep(item);
+        }
+        Check(feature.GetCurrentItemCondition() == genuine && feature.realCondition == real, "successful placement retains only public label");
     }
     private static void FeedTests()
     {

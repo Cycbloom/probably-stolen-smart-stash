@@ -114,6 +114,12 @@ namespace SmartStash
 
         private static void Fill(StoreClientInstance visit, StoreClient client, NegociationUIManager tablet, bool roundDown)
         {
+            using (var labels = new CigaretteLabels(Settings.CounterCigaretteLabels, client.clientFaction))
+                Fill(visit, client, tablet, roundDown, labels);
+        }
+
+        private static void Fill(StoreClientInstance visit, StoreClient client, NegociationUIManager tablet, bool roundDown, CigaretteLabels labels)
+        {
             var counter = EmporiumEntry.Instance?.backInvinvElement;
             if (counter == null || !Storage.Accessible(counter, true))
             { Core.Log(Loc.Get("counter_unavailable")); return; }
@@ -150,7 +156,7 @@ namespace SmartStash
             int downThreshold = Settings.CounterMarketDownThreshold;
             bool preferMarkup = Settings.CounterPreferMarkup;
             int[] skippedByMarket = new int[1];
-            var stock = FindStock(client, counter, discount, retail, protectedIds, rule, excluded, allowRisk: crimeTotal < crime.Limit, downPolicy: downPolicy, downThreshold: downThreshold, skippedByMarket: skippedByMarket).ToList();
+            var stock = FindStock(client, counter, labels, discount, retail, protectedIds, rule, excluded, allowRisk: crimeTotal < crime.Limit, downPolicy: downPolicy, downThreshold: downThreshold, skippedByMarket: skippedByMarket).ToList();
             if (stock.Count == 0)
             {
                 Core.Log(skippedByMarket[0] > 0 ? Loc.Get("counter_skipped_by_market", skippedByMarket[0]) : Loc.Get("counter_no_candidate"));
@@ -223,6 +229,7 @@ namespace SmartStash
                     }
                     break;
                 }
+                labels.Keep(item);
                 stocked += moved;
             }
             int final = tablet.GetMultiSellValue();
@@ -238,7 +245,7 @@ namespace SmartStash
                 (!client.isRequireVariety || !client.IsItemInVarietyList(item));
         }
 
-        private static IEnumerable<Candidate> FindStock(StoreClient client, GameInventory counter, int discount, long retail,
+        private static IEnumerable<Candidate> FindStock(StoreClient client, GameInventory counter, CigaretteLabels labels, int discount, long retail,
             HashSet<string> protectedIds, Rule rule, ISet<string> excluded, bool allowRisk, MarketDownPolicy downPolicy, int downThreshold, int[] skippedByMarket)
         {
             var roots = Storage.Roots();
@@ -257,9 +264,11 @@ namespace SmartStash
                 foreach (var item in grid.childItems)
                 {
                     if (item == null || item.parentInventory != grid || item.unitCount <= 0 || item.modifiedShape == null ||
-                        protectedIds.Contains(item.identifier) || Storage.IsContainerBody(item) || !CanOffer(client, item) ||
+                        protectedIds.Contains(item.identifier) || Storage.IsContainerBody(item) || !GeneralHelper.IsItemEffectivelyOwned(item) || ItemPinHelper.IsPinned(item) ||
                         item.IsTag("artisan_workshop_sealed_payload") || !CanTakeColdStock(item, cold)) continue;
 
+                    labels.Preview(item);
+                    if (!CanOffer(client, item)) continue;
                     var types = CategoryGroups.ItemTags(item);
                     string name = needName ? item.GetDisplayName(false) ?? item.identifier : item.identifier;
                     var facts = new FilterFacts { Id = item.identifier, Name = name, Types = types,
@@ -289,8 +298,7 @@ namespace SmartStash
 
                     long value = item.GetCurrentValue(false, true, true, false,
                         item.FindItemFeatureByID("retailMarkUp") == null ? market + retail : market);
-                    if (discount > 0 && item.FindItemFeatureByID("bargainDiscount") == null)
-                        value = (long)Math.Round(value * (100 - discount) / 100d);
+                    value = PlayerQuote(value, discount, item.FindItemFeatureByID("bargainDiscount") != null);
                     if (value <= 0) continue;
                     var route = new RouteItem { Facts = facts, Remaining = units,
                         Native = new NativeSource { Item = item, Grid = grid } };
@@ -299,6 +307,13 @@ namespace SmartStash
                         Chilled = Fridge.Ready(item, cold), WholePrice = value };
                 }
             }
+        }
+
+        // Player bargaining affects affordability only. EventMod always comes from StoreEventManager.
+        internal static long PlayerQuote(long value, int discount, bool alreadyApplied)
+        {
+            return alreadyApplied || discount <= 0 ? value :
+                (long)Math.Round(value * (100 - discount) / 100d);
         }
 
         internal static bool HasSelection(Rule rule)

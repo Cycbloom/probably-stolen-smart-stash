@@ -64,12 +64,9 @@ namespace SmartStash
                 if (config)
                 {
                     GameInventory grid = RenderHandler.RaycastElement<GameInventory>(Input.mousePosition, null);
-                    if (grid == null)
-                    {
-                        GameItem hit = RenderHandler.RaycastElement<GameItem>(Input.mousePosition, null);
-                        if (hit != null) grid = hit.parentInventory;
-                    }
-                    Editor.Open(grid);
+                    GameItem hit = ItemPickInput.HoveredItem(Input.mousePosition);
+                    if (grid == null && hit == null) hit = RenderHandler.RaycastElement<GameItem>(Input.mousePosition, null);
+                    Editor.Open(MachineAreas.ConfigTarget(hit, grid));
                 }
                 else if (sort) Runner.Start();
             }
@@ -172,6 +169,11 @@ namespace SmartStash
                 else if (ModHelper.GetModDataInt(Core.Id, CounterMarketDownThresholdKey, int.MinValue) != clamped)
                     ModHelper.SetModDataInt(Core.Id, CounterMarketDownThresholdKey, clamped);
             }
+        }
+        internal static bool CounterCigaretteLabels
+        {
+            get { return ModHelper.GetModDataBool(Core.Id, "counter_cigarette_labels", true); }
+            set { SetSaveBool("counter_cigarette_labels", null, value, false); }
         }
         internal static bool CounterPreferMarkup
         {

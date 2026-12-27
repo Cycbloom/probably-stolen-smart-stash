@@ -93,6 +93,8 @@ namespace SmartStash
             b.AddLabel(Loc.Get("counter_crime_current", total));
             string marketSummary = MarketEvents.FormatSummary(MarketEvents.ActiveTagSummary(), TypeName, Loc.Get("counter_market_none"));
             b.AddLabel(Loc.Get("counter_market_today", marketSummary)); b.Last.SetTextColor(Accent);
+            b.AddLabel(Loc.Get("counter_player_discount")); b.Last.SetTextColor(Muted);
+            b.AddToggle(Loc.Get("counter_cigarette_labels"), Settings.CounterCigaretteLabels, on => Settings.CounterCigaretteLabels = on);
             CounterLimitFields.Add(b, Settings.CounterMarketDownKey, message => status?.SetText(message));
             CounterLimitFields.Add(b, Settings.CounterMarketDownThresholdKey, message => status?.SetText(message));
             CounterLimitFields.Add(b, Settings.CounterPreferMarkupKey, message => status?.SetText(message));
@@ -196,7 +198,7 @@ namespace SmartStash
             if (packingInput) b.AddLabel(Loc.Get("pack_input_help", Settings.StashKeyName));
             if (packingOutput) b.AddLabel(Loc.Get("pack_output_help", Settings.StashKeyName));
             b.BeginRow(20, TextAnchor.MiddleLeft);
-            if (!packingOutput && !fermentationBin) b.AddToggle(counter ? Loc.Get("counter_allow_stock") : machine ? Loc.Get("put_in_restock") : fridge || processing || packingInput ? Loc.Get("put_in_refill") : Loc.Get("put_in"), entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
+            if (!packingOutput && !fermentationBin) b.AddToggle(mouseTrap ? Loc.Get("trap_activate") : counter ? Loc.Get("counter_allow_stock") : machine ? Loc.Get("put_in_restock") : fridge || processing || packingInput ? Loc.Get("put_in_refill") : Loc.Get("put_in"), entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
             bool removeSupported = smoke || Storage.RemoveSupported(entry.Grid);
             b.AddToggle(removeSupported ? (fridge ? Loc.Get("take_out_finished") : mouseTrap ? Loc.Get("take_out_caught") : Loc.Get("take_out")) : Loc.Get("take_out_unavailable"), removeSupported && entry.Access.Remove, on => { StopPick(); entry.Access.Remove = on; PersistAccess(); });
             if (!removeSupported) b.Last.SetInteractable(false);
@@ -261,7 +263,7 @@ namespace SmartStash
                     b.AddLabel(Loc.Get("processing_sources")); b.Last.SetTextColor(Muted);
                 }
             }
-            if (special && feed == null)
+            if (special && feed == null && (!mouseTrap || rule.Input))
             {
                 b.AddButton(rule.Input ? Loc.Get("category_clear_limits") : Loc.Get("category_limit"), () =>
                 {
@@ -269,7 +271,7 @@ namespace SmartStash
                     rule.Input = !rule.Input; rule.Output = false; Persist(); Render();
                 }); ButtonStyle(b.Last, 440, 34);
             }
-            if (feed == null && (!special || rule.Input))
+            if (!mouseTrap && feed == null && (!special || rule.Input))
             {
             b.AddHeader(counter ? Loc.Get("counter_stock_categories") : machine ? Loc.Get("sell_categories") : Loc.Get("accept_categories"));
             b.AddLabel(Loc.Get(counter ? "counter_filter_help" : "category_help")); b.Last.SetTextColor(Muted);

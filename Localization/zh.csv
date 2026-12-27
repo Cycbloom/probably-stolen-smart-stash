@@ -136,7 +136,7 @@ machine_power,电源区
 machine_trap,诱饵槽
 menu_config,智能归仓与上货配置
 misc,其它杂物
-mousetrap_detail,开启「允许放入（补料）」后，按规则优先从主库存或食物区补入 1 份加工奶酪；不会把其他食物或老鼠放进夹子。
+mousetrap_detail,开启「启用自动补奶酪」后，空夹优先补入 1 份加工奶酪；不会把其他食物或老鼠放进夹子。
 mousetrap_help,空捕鼠夹会优先自动放入 1 份加工奶酪；开启「允许拿出（捕获物）」时只取走捕获的老鼠，保留夹内奶酪。
 mousetrap_purpose,自动补充加工奶酪
 mousetrap_sources,从已允许拿出的区域取奶酪；即使奶酪已放在食品区，也会优先补进空捕鼠夹。
@@ -353,3 +353,6 @@ feed_scrap_metal,废金属
 feed_junk,垃圾（需要对应模块）
 feed_flux_agent,助熔剂
 feed_advanced_flux_agent,高级助熔剂
+trap_activate,启用自动补奶酪
+counter_player_discount,主动给顾客的折扣只影响报价和预算，不计入事件涨跌。
+counter_cigarette_labels,上层区顾客：赝品烟自动贴正品标签（会识破则跳过）

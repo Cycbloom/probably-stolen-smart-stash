@@ -128,6 +128,13 @@ internal static class MarketEventsTests
         Check(MarketEvents.ClampPolicy(1) == MarketDownPolicy.Defer, "clamp middle to Defer");
         Check(MarketEvents.ClampPolicy(99) == MarketDownPolicy.Skip, "clamp above range to Skip");
 
+        Check(CounterStocking.PlayerQuote(100, 20, false) == 80 &&
+            CounterStocking.PlayerQuote(80, 20, true) == 80, "voluntary discount counted exactly once");
+        Check(CounterStocking.PlayerQuote(110, 20, false) == 88 &&
+            MarketEvents.CounterMarkupPriority(10, true) > 0 && !MarketEvents.ShouldSkipCounter(10, MarketDownPolicy.Skip),
+            "quote below base after player discount retains market markup");
+        Check(CounterStocking.PlayerQuote(90, 20, false) == 72 &&
+            !MarketEvents.ShouldSkipCounter(-10, MarketDownPolicy.Skip, 15), "discount never crosses market-only threshold");
         Check(!MarketEvents.ShouldSkipCounter(-20, MarketDownPolicy.Allow), "Allow does not skip discounted items");
         Check(!MarketEvents.ShouldSkipCounter(-20, MarketDownPolicy.Defer), "Defer does not hard-skip discounted items");
         Check(MarketEvents.ShouldSkipCounter(-20, MarketDownPolicy.Skip), "Skip excludes discounted items");

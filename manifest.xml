@@ -3,7 +3,7 @@
   <ID>local.smart_stash</ID>
   <Name>智能归仓与上货 Smart Stash &amp; Stock</Name>
   <Author>Cycbloom</Author>
-  <ModVersion>0.9.27</ModVersion>
+  <ModVersion>0.9.28</ModVersion>
   <Description>一键整理储藏区，并按顾客需求和预算自动上货。 / Sort storage and stock the counter for the buyer’s needs and budget.</Description>
   <GameVersions><Version>1.0.1</Version></GameVersions>
   <Prerequisites/>

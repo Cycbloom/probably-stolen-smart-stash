@@ -39,6 +39,15 @@ namespace SmartStash
                 }
             return "";
         }
+        internal static GameInventory ConfigTarget(GameItem hit, GameInventory hovered)
+        {
+            if (hit != null && (hit.IsTag(RatTrap.MOUSE_TRAP_TAG) || hit.identifier == "mouse_trap"))
+            {
+                var slot = RatTrap.GetTrapSlot(hit);
+                if (MouseTrap(slot)) return slot;
+            }
+            return hovered ?? hit?.parentInventory;
+        }
         internal static bool MouseTrap(GameInventory grid)
         {
             if (grid == null) return false;

@@ -136,7 +136,7 @@ machine_power,Power Slots
 machine_trap,Bait Slot
 menu_config,Configure Smart Stash & Stock
 misc,Miscellaneous
-mousetrap_detail,"When Put In (refill) is enabled, empty traps take 1 processed cheese first. Other foods and animals are never placed into traps."
+mousetrap_detail,"With auto-bait enabled, empty traps take 1 processed cheese first. Other foods and animals are never placed into traps."
 mousetrap_help,"Refills empty traps with 1 processed cheese. When Take Out (caught items) is enabled, cheese bait stays in active traps while caught rats are sorted out."
 mousetrap_purpose,Refill processed cheese
 mousetrap_sources,"Draws processed cheese from areas allowing Take Out, even if already stored with food."
@@ -353,3 +353,6 @@ feed_scrap_metal,Scrap metal
 feed_junk,Junk (requires module)
 feed_flux_agent,Flux
 feed_advanced_flux_agent,Advanced flux
+trap_activate,Auto-bait with cheese
+counter_player_discount,Player discounts affect the quote and budget only. Market trends exclude them.
+counter_cigarette_labels,Upper Level buyers — label counterfeit cigarettes as genuine unless detectable
