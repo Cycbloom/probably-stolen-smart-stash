@@ -189,10 +189,45 @@ namespace SmartStash
         {
             var targets = areas.Where(a => !a.Vending || options.Enabled).OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
             var cold = targets.Where(a => a.Cold != ColdZone.None).ToList();
+            var poweredVending = targets.Where(a => a.Vending && a.VendingPowered).ToList();
             var finished = items.Where(i => i.ColdReady && i.SourceCold != ColdZone.None).ToList();
-            if (finished.Count > 0)
-                foreach (var receipt in RouteLevels(finished, targets.Where(a => a.Vending && a.VendingPowered).ToList(), space, options, cooperative))
+            if (finished.Count > 0 && poweredVending.Count > 0)
+                foreach (var receipt in RouteLevels(finished, poweredVending, space, options, cooperative))
                     yield return receipt;
+
+            var vendingWarm = items.Where(i => i.SourceVending).ToList();
+            if (vendingWarm.Count > 0)
+            {
+                bool freedVending = false;
+                if (options.RechillWarmFromVending && cold.Count > 0)
+                {
+                    foreach (var item in vendingWarm.Where(Available))
+                    {
+                        var coldTargets = Destinations(item, cold, space);
+                        if (coldTargets.Count > 0)
+                        {
+                            foreach (var receipt in Routing.Run(new List<RouteItem> { item }, coldTargets, space, options, false))
+                            {
+                                if (receipt.Moved > 0) freedVending = true;
+                                yield return receipt;
+                            }
+                        }
+                    }
+                }
+                foreach (var item in vendingWarm.Where(Available))
+                {
+                    item.HoldReason = "reason_vending_keep";
+                    yield return new Receipt { Item = item, Reason = item.HoldReason };
+                }
+                if (freedVending && poweredVending.Count > 0)
+                {
+                    var remainingFinished = finished.Where(Available).ToList();
+                    if (remainingFinished.Count > 0)
+                        foreach (var receipt in RouteLevels(remainingFinished, poweredVending, space, options, cooperative))
+                            yield return receipt;
+                }
+            }
+
             foreach (var item in items.Where(Available))
             {
                 if (item.ColdReady && item.SourceCold != ColdZone.None) item.HoldReason = "reason_keep_cold";

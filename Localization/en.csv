@@ -62,9 +62,20 @@ counter_close_settings,Close Smart Stash & Stock settings before pressing the st
 counter_open_tablet,Open the trade tablet to stock for a customer.
 counter_trade_locked,Stocking is paused while the current trade is locked.
 counter_need_buyer,Stocking requires an active buying customer.
+counter_market_down,Discounted Categories During Events
+counter_market_down_allow,Allow
+counter_market_down_defer,Defer to Last
+counter_market_down_help,"Controls how counter stocking handles items whose net active market event modifier is negative."
+counter_market_down_saved,Discounted category policy saved: {0}
+counter_market_down_skip,Skip Strictly
+counter_market_none,No active price events
+counter_market_saved,Market event setting saved
+counter_market_today,Today's market events: {0}
 counter_need_budget,The current buyer has no usable budget for automatic stocking.
 counter_unavailable,The back counter cannot currently accept stock.
 counter_disabled,Allow Stocking is off for the back counter.
+counter_prefer_markup,Prioritize Marked-Up Categories
+counter_prefer_markup_help,Offer items with a positive active market event modifier first when filling a buyer's budget.
 counter_quote_over_budget,The current counter quote ({0}) already exceeds this buyer’s budget ({1}).
 counter_variety_duplicate,Remove duplicate counter items before stocking for a variety buyer.
 counter_no_candidate,No eligible stock was found in storage with Allow Taking Out enabled.
@@ -219,6 +230,7 @@ reason_in_storage,Already in suitable storage
 reason_in_trap,Cheese bait stays in active mouse trap
 reason_ingot_purity,Ingot purity does not match printer setting
 reason_keep_cold,Finished stock stays cold
+reason_market_markup,Marked up today; held for counter sales
 reason_mismatch,Does not match destination rules
 reason_native_rejection,"No room, poor fit or rejected by the game"
 reason_no_target,No matching destination allows Put In
@@ -244,15 +256,20 @@ reason_source_locked,Source is locked or inaccessible
 reason_special_estimate,Special slot: estimated conservatively. The game checks the move during sorting.
 reason_target_locked,Destination is locked or inaccessible
 reason_trap_full,Mouse trap already holds cheese
+reason_vending_keep,Kept in vending machine (fridge is full or unavailable)
 remove,Click to remove
 remove_named,{0} × Remove
 restock_area_off,Enable Put In to resume restocking. You can edit limits and exclusions anytime.
 restock_detail,Restocking draws from areas that allow Take Out. These settings are shared with the mod options. Existing stock counts toward each limit.
 restock_high,High sale chance limit per item (0 = unlimited)
+restock_hold_markup,Keep Marked-Up Items for Counter
+restock_hold_markup_help,"Vending ignores market events. Skip auto-restocking items with a positive event modifier so you can sell them at the counter for more."
 restock_low,Low sale chance limit per item (0 = unlimited)
 restock_min,Minimum restock score (0 = off)
 restock_off,Enable vending restock in the mod options.
 restock_paused,Restocking paused
+restock_rechill_warm,Return Unchilled Vending Food to Fridge
+restock_rechill_warm_help,"When sorting, pull chillable or freezable items that lost their cold bonus out of vending machines and back into an available fridge compartment."
 restock_relative,Minimum % of best score (0 = off)
 restock_saved,Vending settings saved
 restock_title,Vending · Restock by Value

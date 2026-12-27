@@ -62,9 +62,20 @@ counter_close_settings,请先关闭智能归仓与上货设置，再按上货快
 counter_open_tablet,请打开交易平板，再为顾客上货。
 counter_trade_locked,当前交易被锁定，暂时无法上货。
 counter_need_buyer,当前没有正在买货的顾客。
+counter_market_down,每日降价品类处理
+counter_market_down_allow,不限制
+counter_market_down_defer,放到最后兜底
+counter_market_down_help,控制当日市场事件净修正为负（降价）的品类如何参与柜台智能上货。
+counter_market_down_saved,已保存降价品类策略：{0}
+counter_market_down_skip,严格跳过
+counter_market_none,今日无市场价格事件
+counter_market_saved,已保存市场事件设置
+counter_market_today,今日市场事件：{0}
 counter_need_budget,当前顾客没有可用于自动上货的预算。
 counter_unavailable,后柜台当前无法放入货物。
 counter_disabled,后柜台的「允许上货」已关闭。
+counter_prefer_markup,优先上货今日涨价品类
+counter_prefer_markup_help,凑顾客预算时，优先挑选当日市场事件净修正为正（涨价）的商品，涨幅越高越靠前。
 counter_quote_over_budget,柜台当前报价（{0}）已超过顾客预算（{1}）。
 counter_variety_duplicate,顾客要求多样化，请先移走柜台上的重复物品。
 counter_no_candidate,已允许拿出的储藏区里没有符合本次上货规则的货物。
@@ -219,6 +230,7 @@ reason_in_storage,已在对应储藏区
 reason_in_trap,诱饵奶酪留在捕鼠夹内
 reason_ingot_purity,金属锭纯度不符合打印机设置
 reason_keep_cold,已加工，留在冰箱保冷
+reason_market_markup,今日涨价，留给柜台出售
 reason_mismatch,接收条件不符
 reason_native_rejection,空间不足、形状放不下或原生条件拒收
 reason_no_target,没有匹配且允许放入的接收区
@@ -244,15 +256,20 @@ reason_source_locked,来源上锁或无法访问
 reason_special_estimate,特殊槽位：无法精确预演，以下去向为保守估算；执行时由原生检查
 reason_target_locked,位置上锁或无法访问
 reason_trap_full,捕鼠夹已有奶酪
+reason_vending_keep,冰箱已满或不可用，留在售货机
 remove,点击移除
 remove_named,{0} × 移除
 restock_area_off,自动补货已暂停。开启上方允许放入后生效；补货参数和排除物品仍可在这里设置。
 restock_detail,从已允许拿出的区域按收益补货。售货机使用一套设置，与游戏模组设置中的参数同步；同种达到上限就停止，不清空机内存货。
 restock_high,高成交率物品每种上限（0=不限）
+restock_hold_markup,今日涨价品类留给柜台（不自动进售货机）
+restock_hold_markup_help,售货机不吃市场事件加成。开启后，今日净涨价的品类不自动补入售货机，留给柜台高价卖给顾客；降价品类仍可照常进售货机。
 restock_low,低成交率物品每种上限（0=不限）
 restock_min,最低补货分数（0=不限制）
 restock_off,售货机自动补货开关已关闭，可在游戏模组设置中开启。
 restock_paused,补货暂停
+restock_rechill_warm,售货机失温食物自动回冰箱重冻
+restock_rechill_warm_help,整理时，把售货机中可冷藏/冷冻但已失去冰冻加成的物品抽回有空位的冰箱重新加工；冰箱满则留在原处。
 restock_relative,相对最佳候选下界 %（0=不限制）
 restock_saved,已保存 · 售货机补货设置
 restock_title,售货机 · 收益优先补货

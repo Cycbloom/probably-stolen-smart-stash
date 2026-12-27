@@ -52,6 +52,7 @@ namespace SmartStash
             internal StockRisk Risk;
             internal bool Chilled;
             internal int Preference;
+            internal int EventMod;
             internal long WholePrice;
             internal long Price(int units)
             {
@@ -145,18 +146,33 @@ namespace SmartStash
             var crime = new CounterCrime(PlayerStore.Instance, client, Settings.CounterCrimeLimit);
             long crimeTotal = crime.TotalWithPending(counter.childItems.Where(item => CanOffer(client, item)));
             var excluded = new HashSet<string>(SharedStockExclusions.Read().Keys, StringComparer.Ordinal);
-            var stock = FindStock(client, counter, discount, retail, protectedIds, rule, excluded, allowRisk: crimeTotal < crime.Limit).ToList();
+            var downPolicy = Settings.CounterMarketDownPolicy;
+            bool preferMarkup = Settings.CounterPreferMarkup;
+            var stock = FindStock(client, counter, discount, retail, protectedIds, rule, excluded, allowRisk: crimeTotal < crime.Limit, downPolicy: downPolicy).ToList();
             if (stock.Count == 0)
             { Core.Log(Loc.Get("counter_no_candidate")); return; }
-            var regular = stock.Where(i => !i.Risk.IsRisky).ToList();
-            var best = Plan(regular, target, budget, original, limit, client.isRequireVariety, variety, crime, crimeTotal);
+            var regular = stock.Where(i => !i.Risk.IsRisky && !MarketEvents.IsDeferredCounter(i.EventMod, downPolicy)).ToList();
+            var best = Plan(regular, target, budget, original, limit, client.isRequireVariety, variety, crime, crimeTotal, downPolicy, preferMarkup);
 
-            var reserve = stock.Where(i => i.Risk.IsRisky).GroupBy(i => i.Risk.Priority).OrderBy(group => group.Key);
+            if (best.Total < budget)
+            {
+                var deferredRegular = stock.Where(i => !i.Risk.IsRisky && MarketEvents.IsDeferredCounter(i.EventMod, downPolicy)).ToList();
+                if (deferredRegular.Count > 0)
+                {
+                    regular.AddRange(deferredRegular);
+                    var alternative = Plan(regular, target, budget, original, limit, client.isRequireVariety, variety, crime, crimeTotal, downPolicy, preferMarkup);
+                    if (BetterTotal(alternative.Total, best.Total, budget, limit)) best = alternative;
+                }
+            }
+
+            var reserve = stock.Where(i => i.Risk.IsRisky)
+                .GroupBy(i => i.Risk.Priority * 2 + (MarketEvents.IsDeferredCounter(i.EventMod, downPolicy) ? 1 : 0))
+                .OrderBy(group => group.Key);
             foreach (var tier in reserve)
             {
                 if (best.Total >= budget) break;
                 regular.AddRange(tier);
-                var alternative = Plan(regular, target, budget, original, limit, client.isRequireVariety, variety, crime, crimeTotal);
+                var alternative = Plan(regular, target, budget, original, limit, client.isRequireVariety, variety, crime, crimeTotal, downPolicy, preferMarkup);
                 if (BetterTotal(alternative.Total, best.Total, budget, limit)) best = alternative;
             }
             var moves = best.Moves;
@@ -218,7 +234,7 @@ namespace SmartStash
         }
 
         private static IEnumerable<Candidate> FindStock(StoreClient client, GameInventory counter, int discount, long retail,
-            HashSet<string> protectedIds, Rule rule, ISet<string> excluded, bool allowRisk)
+            HashSet<string> protectedIds, Rule rule, ISet<string> excluded, bool allowRisk, MarketDownPolicy downPolicy)
         {
             var roots = Storage.Roots();
             foreach (var grid in Storage.Collect())
@@ -243,6 +259,8 @@ namespace SmartStash
                     var facts = new FilterFacts { Id = item.identifier, Name = name, Types = types,
                         Text = !needText ? "" : name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types) };
                     if (!AllowsStock(rule, facts, excluded, SharedStockExclusions.IsFinishedBottle(item))) continue;
+                    int eventMod = MarketEvents.ItemModifier(item);
+                    if (MarketEvents.ShouldSkipCounter(eventMod, downPolicy)) continue;
                     StockRisk risk = StockRisk.Of(item);
                     if (risk.IsRisky && !allowRisk) continue;
                     if (item.FindAllChildItems().Any(child => StockRisk.Of(child).IsRisky ||
@@ -267,7 +285,7 @@ namespace SmartStash
                     var route = new RouteItem { Facts = facts, Remaining = units,
                         Native = new NativeSource { Item = item, Grid = grid } };
                     yield return new Candidate { Route = route, Item = item, Source = grid, Units = units, Risk = risk,
-                        Preference = AreaPolicy.StockPreference(rule, sourceRule, facts),
+                        Preference = AreaPolicy.StockPreference(rule, sourceRule, facts), EventMod = eventMod,
                         Chilled = Fridge.Ready(item, cold), WholePrice = value };
                 }
             }
@@ -297,13 +315,18 @@ namespace SmartStash
         }
 
         private static (List<Move> Moves, long Total) Plan(List<Candidate> stock, RouteTarget target, int budget, int original,
-            int limit, bool requireVariety, HashSet<string> alreadyOffered, CounterCrime crime, long crimeTotal)
+            int limit, bool requireVariety, HashSet<string> alreadyOffered, CounterCrime crime, long crimeTotal,
+            MarketDownPolicy downPolicy, bool preferMarkup)
         {
             var best = new List<Move>();
             long bestTotal = original;
             if (stock.Count == 0) return (best, bestTotal);
             // Check different packing orders because one large item can block the best small-item combination.
-            var ranked = stock.OrderBy(i => i.Risk.Priority).ThenByDescending(i => i.Preference).ThenByDescending(i => i.Chilled);
+            var ranked = stock.OrderBy(i => i.Risk.Priority)
+                .ThenBy(i => MarketEvents.IsDeferredCounter(i.EventMod, downPolicy) ? 1 : 0)
+                .ThenByDescending(i => MarketEvents.CounterMarkupPriority(i.EventMod, preferMarkup))
+                .ThenByDescending(i => i.Preference)
+                .ThenByDescending(i => i.Chilled);
             var orders = new List<List<Candidate>>();
             void AddOrder(IEnumerable<Candidate> sequence)
             {

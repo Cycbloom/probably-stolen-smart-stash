@@ -32,6 +32,8 @@ namespace SmartStash
         internal ColdZone SourceCold;
         internal object OutputMachine;
         internal bool SourceMouseTrap;
+        internal bool SourceVending;
+        internal int MarketMod;
         internal double Multiplier;
         internal bool Sellable;
         internal string MaterialId = "";
@@ -83,10 +85,18 @@ namespace SmartStash
     internal sealed class StockOptions
     {
         internal bool Enabled;
+        internal bool HoldMarkupForCounter;
+        internal bool RechillWarmFromVending;
         internal double Minimum, Relative;
         internal int LowCap, HighCap;
         internal bool Same(StockOptions other)
-        { return other != null && Enabled == other.Enabled && Minimum == other.Minimum && Relative == other.Relative && LowCap == other.LowCap && HighCap == other.HighCap; }
+        {
+            return other != null && Enabled == other.Enabled &&
+                HoldMarkupForCounter == other.HoldMarkupForCounter &&
+                RechillWarmFromVending == other.RechillWarmFromVending &&
+                Minimum == other.Minimum && Relative == other.Relative &&
+                LowCap == other.LowCap && HighCap == other.HighCap;
+        }
     }
     internal static class FurnaceFlux
     {
@@ -179,8 +189,12 @@ namespace SmartStash
                     }
                     if (target.Vending && options.Enabled)
                     {
-                        if (item.Sellable) candidates.Add(item);
-                        else yield return new Receipt { Item = item, Target = target, Reason = "reason_not_sellable" };
+                        if (!item.Sellable)
+                            yield return new Receipt { Item = item, Target = target, Reason = "reason_not_sellable" };
+                        else if (MarketEvents.ShouldHoldFromVending(item.MarketMod, options.HoldMarkupForCounter))
+                            yield return new Receipt { Item = item, Target = target, Reason = "reason_market_markup" };
+                        else
+                            candidates.Add(item);
                     }
                     else
                     {

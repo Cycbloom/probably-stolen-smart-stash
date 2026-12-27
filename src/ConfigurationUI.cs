@@ -91,6 +91,10 @@ namespace SmartStash
 
             long total = PlayerStore.Instance.secData?.GetTotalCrimeValue() ?? 0;
             b.AddLabel(Loc.Get("counter_crime_current", total));
+            string marketSummary = MarketEvents.FormatSummary(MarketEvents.ActiveTagSummary(), TypeName, Loc.Get("counter_market_none"));
+            b.AddLabel(Loc.Get("counter_market_today", marketSummary)); b.Last.SetTextColor(Accent);
+            CounterLimitFields.Add(b, Settings.CounterMarketDownKey, message => status?.SetText(message));
+            CounterLimitFields.Add(b, Settings.CounterPreferMarkupKey, message => status?.SetText(message));
             CounterLimitFields.Add(b, Settings.CounterCrimeKey, message => status?.SetText(message));
             CounterLimitFields.Add(b, Settings.CounterRoundDownAutoKey, message => status?.SetText(message));
         }
@@ -366,6 +370,18 @@ namespace SmartStash
             StockSlider(b, Loc.Get("restock_high"), stock.HighCap, 9, (s, v) => s.HighCap = v);
             StockSlider(b, Loc.Get("restock_min"), (int)stock.Minimum, 500, (s, v) => s.Minimum = v);
             StockSlider(b, Loc.Get("restock_relative"), (int)stock.Relative, 100, (s, v) => s.Relative = v);
+            b.AddToggle(Loc.Get("restock_hold_markup"), stock.HoldMarkupForCounter, on =>
+            {
+                var next = Settings.StockSnapshot(); next.HoldMarkupForCounter = on; Settings.SaveStock(next);
+                status.SetText(Loc.Get("restock_saved"));
+            });
+            b.AddLabel(Loc.Get("restock_hold_markup_help")); b.Last.SetTextColor(Muted);
+            b.AddToggle(Loc.Get("restock_rechill_warm"), stock.RechillWarmFromVending, on =>
+            {
+                var next = Settings.StockSnapshot(); next.RechillWarmFromVending = on; Settings.SaveStock(next);
+                status.SetText(Loc.Get("restock_saved"));
+            });
+            b.AddLabel(Loc.Get("restock_rechill_warm_help")); b.Last.SetTextColor(Muted);
         }
         private static void StockSlider(CustomUIBuilder b, string name, int value, int max, Action<StockOptions, int> update)
         {

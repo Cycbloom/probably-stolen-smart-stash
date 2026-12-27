@@ -21,7 +21,9 @@ namespace SmartStash
             }
             if (__2.Key == Settings.ConfigKeySetting || __2.Key == Settings.CounterKeySetting) return false;
             if (__2.Key == Settings.CounterRoundDownKey || __2.Key == Settings.LegacyCounterRoundDownKey || __2.Key == SharedStockExclusions.ConfigKey) return false;
-            if (__2.Key != Settings.CounterCrimeKey && __2.Key != Settings.CounterRoundDownAutoKey) return true;
+            if (__2.Key != Settings.CounterCrimeKey && __2.Key != Settings.CounterRoundDownAutoKey &&
+                __2.Key != Settings.CounterMarketDownKey && __2.Key != Settings.CounterPreferMarkupKey &&
+                __2.Key != Settings.VendingHoldMarkupKey && __2.Key != Settings.VendingRechillWarmKey) return true;
             Add(__0, __2.Key);
             return false;
         }
@@ -33,6 +35,69 @@ namespace SmartStash
                     () => Settings.CounterCrimeLimit, value => Settings.CounterCrimeLimit = value, feedback);
             else if (key == Settings.CounterRoundDownAutoKey)
                 AddRoundDown(builder, feedback);
+            else if (key == Settings.CounterMarketDownKey)
+                AddMarketDown(builder, feedback);
+            else if (key == Settings.CounterPreferMarkupKey)
+                AddToggleSetting(builder, "counter_prefer_markup", "counter_prefer_markup_help",
+                    () => Settings.CounterPreferMarkup, value => Settings.CounterPreferMarkup = value, feedback);
+            else if (key == Settings.VendingHoldMarkupKey)
+                AddToggleSetting(builder, "restock_hold_markup", "restock_hold_markup_help",
+                    () => Settings.VendingHoldMarkup, value => Settings.VendingHoldMarkup = value, feedback);
+            else if (key == Settings.VendingRechillWarmKey)
+                AddToggleSetting(builder, "restock_rechill_warm", "restock_rechill_warm_help",
+                    () => Settings.VendingRechillWarm, value => Settings.VendingRechillWarm = value, feedback);
+        }
+
+        private static void AddMarketDown(CustomUIBuilder builder, Action<string> feedback)
+        {
+            var save = PlayerStore.Instance;
+            builder.AddHeader(Loc.Get("counter_market_down"));
+            builder.AddLabel(Loc.Get("counter_market_down_help"));
+            CustomUIElement allowBtn = null, deferBtn = null, skipBtn = null;
+            void Refresh()
+            {
+                var current = Settings.CounterMarketDownPolicy;
+                StyleChoice(allowBtn, current == MarketDownPolicy.Allow);
+                StyleChoice(deferBtn, current == MarketDownPolicy.Defer);
+                StyleChoice(skipBtn, current == MarketDownPolicy.Skip);
+            }
+            void Choose(MarketDownPolicy policy, string labelKey)
+            {
+                if (!ReferenceEquals(save, PlayerStore.Instance)) return;
+                Settings.CounterMarketDownPolicy = policy;
+                Refresh();
+                feedback?.Invoke(Loc.Get("counter_market_down_saved", Loc.Get(labelKey)));
+            }
+            builder.BeginRow(8, UnityEngine.TextAnchor.MiddleLeft);
+            builder.AddButton(Loc.Get("counter_market_down_allow"), () => Choose(MarketDownPolicy.Allow, "counter_market_down_allow"));
+            allowBtn = builder.Last; allowBtn.SetPreferredSize(150, 34);
+            builder.AddButton(Loc.Get("counter_market_down_defer"), () => Choose(MarketDownPolicy.Defer, "counter_market_down_defer"));
+            deferBtn = builder.Last; deferBtn.SetPreferredSize(180, 34);
+            builder.AddButton(Loc.Get("counter_market_down_skip"), () => Choose(MarketDownPolicy.Skip, "counter_market_down_skip"));
+            skipBtn = builder.Last; skipBtn.SetPreferredSize(150, 34);
+            builder.End();
+            Refresh();
+        }
+
+        private static void StyleChoice(CustomUIElement element, bool selected)
+        {
+            if (element == null) return;
+            element.SetTextColor(selected ? new UnityEngine.Color(.72f, .90f, .72f, 1f) : new UnityEngine.Color(.88f, .88f, .84f, 1f));
+            if (element.image != null)
+                element.SetImageColor(selected ? new UnityEngine.Color(.25f, .38f, .27f, 1f) : new UnityEngine.Color(.18f, .22f, .21f, 1f));
+        }
+
+        private static void AddToggleSetting(CustomUIBuilder builder, string labelKey, string helpKey,
+            Func<bool> read, Action<bool> write, Action<string> feedback)
+        {
+            var save = PlayerStore.Instance;
+            builder.AddToggle(Loc.Get(labelKey), read(), enabled =>
+            {
+                if (!ReferenceEquals(save, PlayerStore.Instance)) return;
+                write(enabled);
+                feedback?.Invoke(Loc.Get("counter_market_saved"));
+            });
+            builder.AddLabel(Loc.Get(helpKey));
         }
 
         private static void AddRoundDown(CustomUIBuilder builder, Action<string> feedback)
