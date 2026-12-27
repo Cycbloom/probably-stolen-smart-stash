@@ -140,9 +140,15 @@ namespace SmartStash
                 Rule = AreaPolicy.EffectiveRule(rule, fridge || vending || processing, mouseTrap),
                 Fallback = !processing && !fridge && !vending && rule.Positive.Kind == "all" && !rule.Positive.Not && rule.Positive.Children.Count == 0,
                 Cold = fridge ? Fridge.Zone(grid) : ColdZone.None,
-                ProcessingInput = processing, MouseTrap = mouseTrap, InputMachine = processing ? grid.GetParentItem() : null,
+                Feed = MachineFeed.Read(grid, key ?? Storage.Key(grid)), ProcessingInput = processing, MouseTrap = mouseTrap, InputMachine = processing ? grid.GetParentItem() : null,
                 Vending = vending, VendingPowered = vending && Vending.Powered(grid), Native = grid
             };
+        }
+        private static bool KeepContainer(GameItem item, HashSet<GameItem> parents, HashSet<string> openMaterials)
+        {
+            if (parents.Contains(item) || item.IsTag("LOU_TOY_BOX_TAG")) return true;
+            // A detached view has no back-reference. Keep matching pack shells stationary during refill.
+            return openMaterials.Count > 0 && openMaterials.Contains(MachineFeed.Primary(item.identifier));
         }
         private static IEnumerable<Receipt> Gather(RouteReport report)
         {
@@ -173,6 +179,7 @@ namespace SmartStash
                 : new List<GameInventory>();
             report.SourceKeys = new HashSet<string>(sources.Select(g => keys[g]));
             report.SourceCount = sources.Count; report.TargetCount = targets.Count;
+            var openMaterials = new HashSet<string>(grids.Where(MachineFeed.PackView).Select(MachineFeed.ViewMaterial));
             var parents = new HashSet<GameItem>(grids.Select(g => g.GetParentItem()).Where(Storage.IsContainerBody));
             foreach (var grid in sources.Concat(vendingSources).Concat(targets.Select(t => (GameInventory)t.Native)).Distinct())
             {
@@ -193,12 +200,12 @@ namespace SmartStash
                 foreach (var item in source.childItems.ToArray().Where(i => i != null).OrderBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minY)
                     .ThenBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minX).ThenBy(i => i.uniqueId))
                 {
-                    if (item.parentInventory != source || item.unitCount <= 0 || !seen.Add(item)) continue;
+                    if (item.parentInventory != source || item.unitCount <= 0 || !MachineFeed.CanTake(source, item) || !seen.Add(item)) continue;
                     var types = new List<string>(item.GetGameItemType());
                     if (item.state != null && item.state.dict != null) types.AddRange(item.state.dict.Keys.Where(k => !types.Contains(k)));
                     string name = needName ? item.GetDisplayName(false) ?? item.identifier : item.identifier;
                     string hold = !Storage.Accessible(source, false) ? "reason_source_locked" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "reason_not_owned" :
-                        ItemPinHelper.IsPinned(item) ? "reason_pinned" : protectedIds.Contains(item.identifier) ? "reason_protected" : parents.Contains(item) ? "reason_container" : null;
+                        ItemPinHelper.IsPinned(item) ? "reason_pinned" : protectedIds.Contains(item.identifier) ? "reason_protected" : KeepContainer(item, parents, openMaterials) ? "reason_container" : null;
                     string text = !needText ? "" : name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray());
                     if (vendingEnabled) Vending.AddStockTags(item, types);
                     int price = vendingEnabled ? VendingMachineHelper.GetVendingPrice(item) : 0;
@@ -220,7 +227,7 @@ namespace SmartStash
                 foreach (var item in source.childItems.ToArray().Where(i => i != null).OrderBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minY)
                     .ThenBy(i => i.modifiedShape == null ? 0 : i.modifiedShape.minX).ThenBy(i => i.uniqueId))
                 {
-                    if (item.parentInventory != source || item.unitCount <= 0 || !seen.Add(item)) continue;
+                    if (item.parentInventory != source || item.unitCount <= 0 || !MachineFeed.CanTake(source, item) || !seen.Add(item)) continue;
                     int chillBonus = Fridge.Bonus(item, ColdZone.Chill);
                     int freezeBonus = Fridge.Bonus(item, ColdZone.Freeze);
                     bool shouldRechill = rechillFromVending && (chillBonus > 0 || freezeBonus > 0) && !Fridge.Ready(item, ColdZone.None);
@@ -231,7 +238,7 @@ namespace SmartStash
                     if (item.state != null && item.state.dict != null) types.AddRange(item.state.dict.Keys.Where(k => !types.Contains(k)));
                     string name = needName ? item.GetDisplayName(false) ?? item.identifier : item.identifier;
                     string hold = !Storage.Accessible(source, false) ? "reason_source_locked" : !GeneralHelper.IsItemEffectivelyOwned(item) ? "reason_not_owned" :
-                        ItemPinHelper.IsPinned(item) ? "reason_pinned" : protectedIds.Contains(item.identifier) ? "reason_protected" : parents.Contains(item) ? "reason_container" : null;
+                        ItemPinHelper.IsPinned(item) ? "reason_pinned" : protectedIds.Contains(item.identifier) ? "reason_protected" : KeepContainer(item, parents, openMaterials) ? "reason_container" : null;
                     string text = !needText ? "" : name + " " + item.identifier + " " + item.shortDescription + " " + item.longDescription + " " + string.Join(" ", types.ToArray());
                     report.Items.Add(new RouteItem { Token = sourceKey + ":" + item.uniqueId, SourceKey = sourceKey,
                         Facts = new FilterFacts { Id = item.identifier, Name = name, Types = types, Text = text },
@@ -267,6 +274,10 @@ namespace SmartStash
                 return new Placement { Reason = "reason_permission" };
             if (source.Item.parentInventory != source.Grid || !GeneralHelper.IsItemEffectivelyOwned(source.Item) || ItemPinHelper.IsPinned(source.Item) ||
                 !Storage.Accessible(source.Grid, false)) return new Placement { Reason = "reason_source_changed" };
+            if (MachineFeed.PackView(grid) && (Storage.Key(grid) != target.Key || !(grid.parent is PixelWindow view) || !view.IsVisible()))
+                return new Placement { Reason = "reason_target_locked" };
+            if (!MachineFeed.CanTake(source.Grid, source.Item) || !AreaPolicy.StateMatches(item, target))
+                return new Placement { Reason = "reason_mismatch" };
             if (!Storage.Accessible(grid, true)) return new Placement { Reason = "reason_target_locked" };
             // Sorting spans frames. A removed or switched chip invalidates the queued move.
             if (target.Printer && (!PrinterPlanner.HasRecipe(target) ||

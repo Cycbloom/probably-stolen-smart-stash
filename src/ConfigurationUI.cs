@@ -151,6 +151,8 @@ namespace SmartStash
                 return CounterStocking.HasSelection(entry.Rule) ? AreaFilters.Purpose(entry.Rule, TypeName) : Loc.Get("counter_by_demand");
             if (!smoke && entry.Grid != null && Vending.Machine(entry.Grid) != null)
                 return WithCategoryLimit(entry, Loc.Get("vending_purpose", Loc.Get(entry.Access.Insert ? "restock_yield" : "restock_paused")));
+            var feed = smoke ? null : MachineFeed.Identify(entry.Grid);
+            if (feed != null && entry.Access.Insert) return feed.Title;
             if (!entry.Access.Insert) return entry.Access.Label;
             if (!smoke && entry.Grid != null)
             {
@@ -181,13 +183,20 @@ namespace SmartStash
             bool packingOutput = packingSection == "output";
             bool processing = !smoke && entry.Grid != null && MachineAreas.Input(entry.Grid);
             bool mouseTrap = !smoke && entry.Grid != null && MachineAreas.MouseTrap(entry.Grid);
+            if (!smoke && Storage.StoryBox(entry.Grid)) { b.AddLabel(Loc.Get("feed_story")); return; }
+            var feed = smoke ? null : MachineFeed.Read(entry.Grid, entry.Key);
+            bool fermentationBin = !smoke && MachineAreas.FermentationBin(entry.Grid);
+            if (MachineFeed.PackView(entry.Grid)) b.AddLabel(Loc.Get("feed_view"));
+            if (fermentationBin) b.AddLabel(Loc.Get("feed_finished"));
+            else if (feed == null && !smoke && entry.Grid.GetParentItem()?.identifier == MachineFeed.Brewer)
+            { b.AddLabel(Loc.Get("feed_sorted")); return; }
             if (!smoke && Storage.OpenedSupplyCrate(entry.Grid)) b.AddLabel(Loc.Get("crate_help", Settings.StashKeyName));
             if (fridge) b.AddLabel(Loc.Get("fridge_help"));
             if (mouseTrap) b.AddLabel(Loc.Get("mousetrap_help"));
             if (packingInput) b.AddLabel(Loc.Get("pack_input_help", Settings.StashKeyName));
             if (packingOutput) b.AddLabel(Loc.Get("pack_output_help", Settings.StashKeyName));
             b.BeginRow(20, TextAnchor.MiddleLeft);
-            if (!packingOutput) b.AddToggle(counter ? Loc.Get("counter_allow_stock") : machine ? Loc.Get("put_in_restock") : fridge || processing || packingInput ? Loc.Get("put_in_refill") : Loc.Get("put_in"), entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
+            if (!packingOutput && !fermentationBin) b.AddToggle(counter ? Loc.Get("counter_allow_stock") : machine ? Loc.Get("put_in_restock") : fridge || processing || packingInput ? Loc.Get("put_in_refill") : Loc.Get("put_in"), entry.Access.Insert, on => { StopPick(); entry.Access.Insert = on; PersistAccess(); });
             bool removeSupported = smoke || Storage.RemoveSupported(entry.Grid);
             b.AddToggle(removeSupported ? (fridge ? Loc.Get("take_out_finished") : mouseTrap ? Loc.Get("take_out_caught") : Loc.Get("take_out")) : Loc.Get("take_out_unavailable"), removeSupported && entry.Access.Remove, on => { StopPick(); entry.Access.Remove = on; PersistAccess(); });
             if (!removeSupported) b.Last.SetInteractable(false);
@@ -200,7 +209,7 @@ namespace SmartStash
             {
                 b.AddLabel(entry.Access.Insert ? Loc.Get("counter_area_help", Settings.CounterKeyName, Settings.StashKeyName) : Loc.Get("counter_stock_paused", Settings.CounterKeyName)); b.Last.SetTextColor(Muted);
             }
-            if (packingOutput) return;
+            if (packingOutput || fermentationBin) return;
             if (!entry.Access.Insert && !machine && !counter)
             {
                 b.AddLabel(Loc.Get("put_in_off")); b.Last.SetTextColor(Muted);
@@ -213,7 +222,30 @@ namespace SmartStash
             b.BeginPanel(526, -1, TextAnchor.UpperLeft, 12, 10, "purpose");
             if (machine) VendingOptions(b);
             if (zone != ColdZone.None) FridgeOptions(b, zone);
-            if (processing)
+            if (feed != null)
+            {
+                b.AddHeader(feed.Title);
+                if (feed.Options.Length > 1)
+                {
+                    foreach (string option in feed.Options)
+                    {
+                        b.AddToggle(Loc.Get(MachineFeed.Prefix + option), feed.Enabled(option), on =>
+                        {
+                            feed.Set(option, on);
+                            feed.Save(entry.Key);
+                            renderPending = true;
+                        });
+                    }
+                }
+                b.AddLabel(Loc.Get("processing_sources")); b.Last.SetTextColor(Muted);
+                if (rule.Input)
+                {
+                    b.AddLabel(Loc.Get("feed_legacy", AreaFilters.Purpose(rule, TypeName)));
+                    b.AddButton(Loc.Get("category_clear_limits"), () =>
+                    { rule.Input = false; Persist(); Render(); });
+                }
+            }
+            else if (processing)
             {
                 if (!smoke && MachineAreas.PrinterInput(entry.Grid)) PrinterUI.Options(b, entry, status, Render);
                 else if (mouseTrap)
@@ -229,7 +261,7 @@ namespace SmartStash
                     b.AddLabel(Loc.Get("processing_sources")); b.Last.SetTextColor(Muted);
                 }
             }
-            if (special)
+            if (special && feed == null)
             {
                 b.AddButton(rule.Input ? Loc.Get("category_clear_limits") : Loc.Get("category_limit"), () =>
                 {
@@ -237,7 +269,7 @@ namespace SmartStash
                     rule.Input = !rule.Input; rule.Output = false; Persist(); Render();
                 }); ButtonStyle(b.Last, 440, 34);
             }
-            if (!special || rule.Input)
+            if (feed == null && (!special || rule.Input))
             {
             b.AddHeader(counter ? Loc.Get("counter_stock_categories") : machine ? Loc.Get("sell_categories") : Loc.Get("accept_categories"));
             b.AddLabel(Loc.Get(counter ? "counter_filter_help" : "category_help")); b.Last.SetTextColor(Muted);

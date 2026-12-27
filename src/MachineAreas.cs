@@ -9,13 +9,34 @@ namespace SmartStash
             if (grid == null) return "";
             GameItem owner = grid.GetParentItem();
             if (owner == null || owner.contentWindow == null) return "";
-            var row = owner.contentWindow.childElement as MachineryPanelRow;
-            if (row == null) return "";
-            foreach (var panel in row.Panels)
+            return FindRole(owner.contentWindow.childElement, grid, owner.identifier == MachineFeed.Brewer);
+        }
+        private static string FindRole(PixelElement element, GameInventory grid, bool brewer)
+        {
+            var panel = element as MachineryPanel;
+            if (panel != null)
             {
-                var stores = new List<GraphNodeStorage>(); panel.CollectStorage(stores);
-                if (stores.Contains(grid)) return panel.role ?? "";
+                var stores = new List<GraphNodeStorage>();
+                panel.CollectStorage(stores);
+                if (!stores.Contains(grid)) return "";
+                if (brewer && panel.role == "supplies" && stores.Count == 2)
+                    return stores[0] == grid ? "yeast" : "water";
+                return panel.role ?? "";
             }
+            var row = element as MachineryPanelRow;
+            if (row != null)
+                foreach (var child in row.Panels)
+                {
+                    string role = FindRole(child, grid, brewer);
+                    if (role.Length != 0) return role;
+                }
+            var stack = element as MachineryStack;
+            if (stack != null)
+                foreach (var child in stack.elements)
+                {
+                    string role = FindRole(child, grid, brewer);
+                    if (role.Length != 0) return role;
+                }
             return "";
         }
         internal static bool MouseTrap(GameInventory grid)
@@ -36,8 +57,10 @@ namespace SmartStash
             return (ownerId == "arr_auto_rat_ranch" && gridId == "arr_meat_0") ||
                 (ownerId == "auto_fish_farm" && gridTypeName == "AutoFishFarm.FishFarmProductVault");
         }
-        internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients" || MouseTrap(grid); }
-        internal static bool Output(GameInventory grid) { return Role(grid) == "output" || ExternalOutput(grid); }
+        internal static bool Input(GameInventory grid) { string role = Role(grid); return role == "input" || role == "ingredients" || MouseTrap(grid) || MachineFeed.Identify(grid) != null; }
+        internal static bool Output(GameInventory grid) { return Role(grid) == "output" || ExternalOutput(grid) || FermentationBin(grid); }
+        internal static bool FermentationBin(GameInventory grid)
+        { return grid?.GetParentItem()?.identifier == MachineFeed.Brewer && Role(grid) == "ferment"; }
         internal static bool FurnaceInput(GameInventory grid)
         {
             if (!Input(grid)) return false;

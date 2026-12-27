@@ -327,3 +327,29 @@ take_out_finished,Take Out (finished stock)
 take_out_unavailable,Take Out (unavailable here)
 title,Smart Stash & Stock
 vending_purpose,Vending · {0}
+feed_story,Lou’s toy box is protected. Automatic transfers are disabled.
+feed_finished,Move fermenting and finished bottles to matching storage.
+feed_sorted,Sorted by the brewer. Choose grades at the grape intake.
+feed_legacy,Existing intake filter still applies — {0}
+feed_pack,Refill this pack only with {0}
+feed_charge,Rechargeable batteries below full charge
+feed_grape,Grape intake · Choose quality
+feed_normal,Normal
+feed_small,Small
+feed_other,Other berries
+feed_ferment,Fermentation and finished wine
+feed_bottle,Empty wine bottles only
+feed_water,Water supply · Filled non-brewing containers
+feed_yeast,Yeast
+feed_ruins,Deconstructor · Ruined machine sizes
+feed_size0,Small
+feed_medium1,Medium I
+feed_medium2,Medium II
+feed_view,Refill open packs only. Packs with the same contents share this switch.
+feed_size2,Large
+feed_furnace,Furnace · Choose materials
+feed_common_ore,Common ore
+feed_scrap_metal,Scrap metal
+feed_junk,Junk (requires module)
+feed_flux_agent,Flux
+feed_advanced_flux_agent,Advanced flux

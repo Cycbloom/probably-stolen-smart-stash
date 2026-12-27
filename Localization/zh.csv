@@ -327,3 +327,29 @@ take_out_finished,允许拿出（成品出货）
 take_out_unavailable,允许拿出（此位置不支持）
 title,智能归仓与上货
 vending_purpose,售货机 · {0}
+feed_story,卢的玩具箱由剧情保管。自动整理不会放入或拿出物品。
+feed_finished,可取出正在发酵的酒瓶和成品酒，按收纳规则归仓。
+feed_sorted,由酿酒机分拣。请在葡萄投放区选择品相。
+feed_legacy,仍受旧收纳条件限制：{0}
+feed_pack,仅补入包装对应的物品：{0}
+feed_charge,只补入未满电的可充电电池
+feed_grape,葡萄投放 · 选择品相
+feed_normal,正常果
+feed_small,较小果
+feed_other,其他果
+feed_ferment,发酵与成品
+feed_bottle,空酒瓶（无液体）
+feed_water,储水区 · 装有液体的非酿造容器
+feed_yeast,酵母
+feed_ruins,拆解机 · 选择废弃机器尺寸
+feed_size0,小型
+feed_medium1,中型 Ⅰ
+feed_medium2,中型 Ⅱ
+feed_view,只补入已打开的同类包装。相同内容的包装共用此开关。
+feed_size2,大型
+feed_furnace,熔炉 · 选择原料
+feed_common_ore,普通矿石
+feed_scrap_metal,废金属
+feed_junk,垃圾（需要对应模块）
+feed_flux_agent,助熔剂
+feed_advanced_flux_agent,高级助熔剂

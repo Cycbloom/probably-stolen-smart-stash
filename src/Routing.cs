@@ -53,6 +53,7 @@ namespace SmartStash
         internal bool VendingPowered = true;
         internal ColdZone Cold;
         internal bool ProcessingInput;
+        internal MachineFeed Feed;
         internal bool MouseTrap;
         internal bool Furnace;
         internal bool Printer;
@@ -180,7 +181,7 @@ namespace SmartStash
                 foreach (RouteItem item in items)
                 {
                     if (item.Remaining <= 0 || !string.IsNullOrEmpty(item.HoldReason)) continue;
-                    string reason = item.SourceKey == target.Key ? "reason_same_area" : target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
+                    string reason = !AreaPolicy.StateMatches(item, target) ? "reason_mismatch" : item.SourceKey == target.Key ? "reason_same_area" : target.Rule.Negative.Matches(item.Facts) ? "reason_excluded" :
                         target.Cold != ColdZone.None && Fridge.Bonus(item, target.Cold) <= 0 ? "reason_cold_ineligible" :
                         !target.Fallback && !target.Rule.Positive.Matches(item.Facts) ? "reason_mismatch" :
                         MouseTrapBait.RejectReason(item, target, space) ??

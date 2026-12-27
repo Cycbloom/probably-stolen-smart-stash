@@ -54,6 +54,11 @@ namespace SmartStash
         internal static string Key(GameInventory grid)
         {
             if (grid == null) return null;
+            if (MachineFeed.PackView(grid))
+            {
+                string material = MachineFeed.ViewMaterial(grid);
+                return string.IsNullOrEmpty(material) ? null : "r:workshop_pack:" + material;
+            }
             string root;
             if (Roots().TryGetValue(grid, out root)) return "r:" + root;
             GameItem parent = grid.GetParentItem();
@@ -146,15 +151,33 @@ namespace SmartStash
         { return Codec.ReadList(ModHelper.GetModData(Core.Id, "protected_ids", "")); }
         internal static void SaveProtected(IEnumerable<string> ids)
         { SaveSetting("protected_ids", Codec.List(ids.Distinct())); }
+        internal static bool StoryBox(GameInventory grid)
+        {
+            for (int depth = 0; grid != null && depth < 64; depth++)
+            {
+                var owner = grid.GetParentItem();
+                if (owner == null) return false;
+                if (owner.IsTag("LOU_TOY_BOX_TAG")) return true;
+                grid = owner.parentInventory;
+            }
+            return grid != null;
+        }
         internal static AreaAccess Access(GameInventory grid)
         { return Access(grid, Key(grid)); }
         internal static AreaAccess Access(GameInventory grid, string key)
         {
-            if (key == null) return new AreaAccess();
+            if (key == null || StoryBox(grid)) return new AreaAccess();
             string saved = ModHelper.GetModData(Core.Id, "access:" + key, null);
             var preset = saved == null ? AreaAccess.Initial(Fridge.Smart(grid), Vending.Machine(grid) != null, MachineAreas.Output(grid), OpenedSupplyCrate(grid)) : null;
             if (preset != null && (IsSalesCounter(grid) || PackingMachine.Section(grid) == "storage")) preset.Insert = true;
-            return AreaAccess.Resolve(saved, preset);
+            var access = AreaAccess.Resolve(saved, preset);
+            if (MachineFeed.PackView(grid)) access.Remove = false;
+            if (grid.GetParentItem()?.identifier == MachineFeed.Brewer)
+            {
+                access.Remove &= MachineAreas.FermentationBin(grid);
+                access.Insert &= MachineFeed.Identify(grid) != null;
+            }
+            return access;
         }
         private const string StolenLockId = "LOCK_ID_STOLEN";
 
@@ -184,14 +207,15 @@ namespace SmartStash
         }
         internal static bool RemoveSupported(GameInventory grid)
         {
+            if (MachineFeed.PackView(grid) || StoryBox(grid)) return false;
             var item = grid.GetParentItem();
             string role = MachineAreas.Role(grid);
             bool mouseTrap = MachineAreas.MouseTrap(grid);
-            bool output = role == "output" || MachineAreas.ExternalOutput(grid) || (role.Length == 0 && grid.IsInsertLocked() && !grid.IsRemoveLocked());
+            bool output = MachineAreas.Output(grid) || (role.Length == 0 && grid.IsInsertLocked() && !grid.IsRemoveLocked());
             return AreaPolicy.SafeSource(true, MachineAreas.Input(grid) || (item != null && item.IsGameItemType("MACHINE")), output, Vending.Machine(grid) != null, Fridge.Zone(grid) != ColdZone.None, mouseTrap);
         }
         internal static bool IsContainerBody(GameItem item)
-        { return item != null && (item.IsGameItemType("STORAGE") || item.IsGameItemType("MACHINE") || item.IsTag("LOCKED_CONTAINER_TAG") || item.IsGameItemType("SUPPLY_CRATE")); }
+        { return item != null && (item.IsTag("LOU_TOY_BOX_TAG") || item.IsGameItemType("STORAGE") || item.IsGameItemType("MACHINE") || item.IsTag("LOCKED_CONTAINER_TAG") || item.IsGameItemType("SUPPLY_CRATE")); }
         internal static void SaveSetting(string key, string value)
         { if (ModHelper.GetModData(Core.Id, key, "") != value) { ModHelper.SetModData(Core.Id, key, value); Revision++; } }
         internal static void RememberItem(GameItem item)
@@ -233,7 +257,7 @@ namespace SmartStash
             int depth = 0;
             while (p != null)
             {
-                if (++depth > 64 || !GeneralHelper.IsItemEffectivelyOwned(p) ||
+                if (++depth > 64 || p.IsTag("LOU_TOY_BOX_TAG") || !GeneralHelper.IsItemEffectivelyOwned(p) ||
                     (p.contentWindow != null && p.contentWindow.isLocked && !EmbeddedBackpack(p)) ||
                     (p.IsTag("LOCKED_CONTAINER_TAG") && p.GetTagReadonly("LOCK_STATUS").GetBool())) return false;
                 GameInventory parentGrid = p.parentInventory;
@@ -281,12 +305,18 @@ namespace SmartStash
         }
         internal static string Name(GameInventory grid)
         {
+            if (MachineFeed.PackView(grid)) return MachineFeed.Identify(grid)?.Title ?? Loc.Get("storage_temp");
             GameItem p = grid.GetParentItem();
             ColdZone zone = Fridge.Zone(grid);
             if (zone != ColdZone.None) return p.GetDisplayName(false) + " / " + Fridge.Name(zone);
             string packingSection = PackingMachine.Section(grid);
             if (packingSection == "storage") return p.GetDisplayName(false) + " / " + Loc.Get("pack_input");
-            string role = MachineAreas.Label(MachineAreas.Role(grid));
+            string panel = MachineAreas.Role(grid);
+            if (panel == "batteries" || panel == "hub_interior")
+                return p.GetDisplayName(false) + " / " + Loc.Get("feed_charge");
+            if (p?.identifier == MachineFeed.Brewer && (panel == "normal" || panel == "small" || panel == "other" || panel == "ferment" || MachineFeed.Identify(grid) != null))
+                return p.GetDisplayName(false) + " / " + Loc.Get(MachineFeed.Prefix + panel);
+            string role = MachineAreas.Label(panel);
             if (p != null && role.Length == 0 && MachineAreas.MouseTrap(grid)) role = MachineAreas.Label("trap");
             if (p != null && role.Length == 0 && MachineAreas.ExternalOutput(grid)) role = MachineAreas.Label("output");
             if (p != null && role.Length > 0) return p.GetDisplayName(false) + " / " + role;

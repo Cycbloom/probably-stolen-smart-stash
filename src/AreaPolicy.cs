@@ -18,8 +18,10 @@ namespace SmartStash
             if (!copy.Input && automatic) copy.Receive = mouseTrap ? MouseTrapBait.BaitFilter() : new FilterNode { Kind = "all" };
             return copy;
         }
+        internal static bool StateMatches(RouteItem item, RouteTarget area)
+        { return area.Feed == null || area.Feed.Matches((item.Native as NativeSource)?.Item); }
         internal static bool Accepts(RouteItem item, RouteTarget area)
-        { return !(area.ProcessingInput && item.OutputMachine != null && object.ReferenceEquals(item.OutputMachine, area.InputMachine)) &&
+        { return StateMatches(item, area) && !(area.ProcessingInput && item.OutputMachine != null && object.ReferenceEquals(item.OutputMachine, area.InputMachine)) &&
             (!area.MouseTrap || MouseTrapBait.IsBait(item.Facts)) &&
             (area.Cold == ColdZone.None || Fridge.Bonus(item, area.Cold) > 0) && !area.Rule.Negative.Matches(item.Facts) && (area.Fallback || area.Rule.Positive.Matches(item.Facts)); }
         private static readonly HashSet<string> BroadTags =
@@ -71,10 +73,13 @@ namespace SmartStash
             return demand * 5 - home;
         }
 
+        // Explicitly enabled machine intakes can draw even from an exact-item home.
+        private const int FeedPriority = 5;
         internal static int Priority(RouteTarget target, RouteItem item)
         {
             if (!Accepts(item, target)) return -1;
             if (target.Fallback) return 0;
+            if (target.Feed != null) return FeedPriority;
             if (target.MouseTrap || (target.Furnace && FurnaceFlux.IsFlux(item.Facts.Id))) return 4;
             int score = Specificity(target.Rule.Positive, item.Facts);
             return Math.Max(target.Cold != ColdZone.None ? 3 : 1, score);
@@ -84,6 +89,7 @@ namespace SmartStash
             return areas.Select(a => new { Target = a, Rank = Priority(a, item) })
                 .Where(match => match.Rank >= 0)
                 .OrderByDescending(match => match.Rank)
+                .ThenByDescending(match => match.Target.Feed?.Kind == "pack")
                 .ThenByDescending(match => Fridge.Bonus(item, match.Target.Cold))
                 .ThenBy(match => match.Target.Cold)
                 .ThenByDescending(match => space.Existing(match.Target, item.Facts.Id) > 0)
@@ -118,7 +124,7 @@ namespace SmartStash
             var home = new Dictionary<RouteItem, int>();
             foreach (var item in items.Where(Available))
             {
-                var matches = new List<RouteTarget>[5];
+                var matches = new List<RouteTarget>[FeedPriority + 1];
                 levels[item] = matches;
                 home[item] = -1;
                 index.Mark(item.Facts);
@@ -137,7 +143,7 @@ namespace SmartStash
             var printers = targets.Where(t => t.Printer).ToList();
             var vending = targets.Where(t => t.Vending).ToList();
             bool furnace = targets.Any(t => t.Furnace);
-            for (int rank = 4; rank >= 0; rank--)
+            for (int rank = FeedPriority; rank >= 0; rank--)
             {
                 var active = new List<RouteItem>();
                 foreach (var item in items.Where(Available))

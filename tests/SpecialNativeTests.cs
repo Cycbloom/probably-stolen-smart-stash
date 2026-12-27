@@ -31,6 +31,7 @@ internal static class SpecialNativeTests
     internal static int RunAll()
     {
         SupplyCrates();
+        FeedTests();
         checks += FurnaceFluxTests.RunAll();
         checks += PrinterPolicyTests.RunAll();
         checks += MouseTrapTests.RunAll();
@@ -199,6 +200,113 @@ internal static class SpecialNativeTests
         }
         return checks;
     }
+    private static TagState Tag(GameItem item, string name, int value = 0)
+    {
+        var tag = new TagState(name, name) { valueEnabled = true, valueInt = value };
+        item.modifiedState.dict[name] = tag;
+        return tag;
+    }
+    private static void FeedTests()
+    {
+        var brewer = Item(MachineFeed.Brewer, "MACHINE");
+        var bin = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
+        Field(bin, typeof(GameInventory), "<parent>k__BackingField", brewer);
+        Field(bin, typeof(TagSystem), "<dict>k__BackingField", new Dictionary<string, TagState>());
+        var panel = (MachineryPanel)FormatterServices.GetUninitializedObject(typeof(MachineryPanel));
+        Field(panel, typeof(MachineryPanel), "<content>k__BackingField", bin);
+        var stack = (MachineryStack)FormatterServices.GetUninitializedObject(typeof(MachineryStack));
+        Field(stack, typeof(MachineryStack), "children", new List<PixelElement> { panel });
+        var window = (PixelWindow)FormatterServices.GetUninitializedObject(typeof(PixelWindow));
+        Field(window, typeof(PixelWindow), "<childElement>k__BackingField", stack);
+        Set(brewer, "<contentWindow>k__BackingField", window);
+        panel.role = "grape";
+        Check(MachineAreas.Input(bin) && MachineFeed.Identify(bin).Kind == "grape", "nested grape intake");
+        var water = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
+        Field(water, typeof(GameInventory), "<parent>k__BackingField", brewer);
+        var pair = (MachineryStack)FormatterServices.GetUninitializedObject(typeof(MachineryStack));
+        Field(pair, typeof(MachineryStack), "children", new List<PixelElement> { bin, water });
+        panel.role = "supplies";
+        Field(panel, typeof(MachineryPanel), "<content>k__BackingField", pair);
+        Check(MachineFeed.Identify(bin).Kind == "yeast" && MachineFeed.Identify(water).Kind == "water", "paired yeast and liquid supply slots");
+        Field(panel, typeof(MachineryPanel), "<content>k__BackingField", bin);
+        panel.role = "other";
+        Check(!MachineAreas.Input(bin) && !MachineAreas.Output(bin), "internal sorted bins are not routed");
+        panel.role = "ferment";
+        Check(MachineAreas.Output(bin) && Storage.RemoveSupported(bin), "fermentation bin is a source");
+        var berry = Item("berry");
+        Tag(berry, "BERRY_TAG");
+        var grade = Tag(berry, "BERRY_CONDITION_INT");
+        var grape = new MachineFeed("grape", "normal", "small");
+        for (int i = -2; i <= 2; i++)
+        {
+            grade.valueInt = i;
+            Check(grape.Matches(berry) == (i >= 0 && i <= 2), "berry quality " + i);
+        }
+        grade.valueInt = 1;
+        grape.Set("normal", false);
+        Check(!grape.Matches(berry), "normal fruit disabled");
+        grade.valueInt = 2;
+        Check(grape.Matches(berry), "small fruit independently enabled");
+        var battery = Item("battery");
+        Tag(battery, "power_source_item");
+        var energy = Tag(battery, "power_source_item_energy", 49);
+        Tag(battery, "power_source_item_max_energy", 50);
+        var target = new RouteTarget { Feed = new MachineFeed("charge") };
+        var route = new RouteItem { Native = new NativeSource { Item = battery } };
+        Check(AreaPolicy.StateMatches(route, target), "partially charged battery accepted");
+        energy.valueInt++;
+        Check(!AreaPolicy.StateMatches(route, target), "recheck charged battery before move");
+        var pack = new MachineFeed("pack", "common_ore");
+        Check(pack.Matches(Item("common_ore")) && !pack.Matches(Item("scrap_metal")), "pack accepts one kind");
+        var ruins = Item("broken");
+        Tag(ruins, "RUINED_MACHINE_V2_TAG");
+        var size = Tag(ruins, "RUINED_MACHINE_SIZE_INT", 2);
+        var dismantle = new MachineFeed("ruins", "size0", "medium1", "medium2", "size2");
+        Check(dismantle.Matches(ruins), "large ruins");
+        dismantle.Set("size2", false);
+        Check(!dismantle.Matches(ruins), "large ruins disabled");
+        size.valueInt = 0;
+        Check(dismantle.Matches(ruins), "small ruins enabled");
+        size.valueInt = 1;
+        dismantle.Set("medium1", false);
+        Set(ruins, "<spritePath>k__BackingField", "ruined_machine_medium1");
+        Check(!dismantle.Matches(ruins), "first medium shape disabled");
+        Set(ruins, "<spritePath>k__BackingField", "ruined_machine_medium2");
+        Check(dismantle.Matches(ruins), "second medium shape enabled");
+        var bottle = Item("wine_bottle");
+        Tag(bottle, "WINE_CONTAINER_TAG");
+        var wine = Tag(bottle, "WINE_CONTAINER_STATE");
+        var empty = new MachineFeed("bottle");
+        Check(empty.Matches(bottle) && !MachineFeed.CanTake(bin, bottle), "empty bottle accepted only on input");
+        wine.valueInt = 1;
+        Check(!empty.Matches(bottle) && MachineFeed.CanTake(bin, bottle), "fermenting bottle leaves brewer only");
+        wine.valueInt = 2;
+        Check(!empty.Matches(bottle) && MachineFeed.CanTake(bin, bottle), "finished wine leaves brewer only");
+        Set(brewer, "<identifier>k__BackingField", "furnace");
+        panel.role = "input";
+        var furnace = MachineFeed.Identify(bin);
+        var ore = Item("common_ore");
+        Check(furnace.Matches(ore) && !furnace.Matches(berry), "furnace raw material list");
+        furnace.Set("common_ore", false);
+        Check(!furnace.Matches(ore), "ore disabled");
+        var view = (GameGridInventory)FormatterServices.GetUninitializedObject(typeof(GameGridInventory));
+        Field(view, typeof(TagSystem), "<dict>k__BackingField", new Dictionary<string, TagState>());
+        view.EnableTag("artisan_workshop_pack_grid");
+        Set(ore, "<parentInventory>k__BackingField", view);
+        Field(view, typeof(GameGridInventory), "items", new List<GameItem> { ore });
+        Check(Storage.Key(view) == "r:workshop_pack:common_ore" && !Storage.RemoveSupported(view), "detached workshop pack key and direction");
+        var refill = MachineFeed.Identify(view);
+        var incoming = new RouteItem { Native = new NativeSource { Item = ore }, Facts = new FilterFacts { Id = "common_ore" } };
+        var packTarget = new RouteTarget { Feed = refill, ProcessingInput = true, Rule = AreaPolicy.EffectiveRule(new Rule(), true) };
+        var home = new RouteTarget { Rule = new Rule { Receive = new FilterNode { Kind = "item", Value = "common_ore" } } };
+        Check(AreaPolicy.Priority(packTarget, incoming) > AreaPolicy.Priority(home, incoming), "refill outranks exact storage");
+        packTarget.Rule.Reject = new FilterNode { Kind = "item", Value = "common_ore" };
+        Check(AreaPolicy.Priority(packTarget, incoming) < 0, "explicit exclusions still prevent refill");
+        Check(refill.Matches(Item("common_ore")) && !refill.Matches(berry), "only matching units refill opened pack");
+        Set(berry, "<parentInventory>k__BackingField", view);
+        Field(view, typeof(GameGridInventory), "items", new List<GameItem> { ore, berry });
+        Check(Storage.Key(view) == null && MachineFeed.Identify(view) == null, "mixed packs fail closed");
+    }
     private static void SupplyCrates()
     {
         var crate = Item("supply-crate", "SUPPLY_CRATE");
@@ -222,6 +330,12 @@ internal static class SpecialNativeTests
             locked.valueBool = false; crate.itemTypes.Clear();
             Check(!Storage.OpenedSupplyCrate(grid), "unlocked tag cannot bypass a still locked native window");
             window.isLocked = false;
+            Tag(crate, "LOU_TOY_BOX_TAG");
+            Check(!Storage.Access(grid).Remove && !Storage.Accessible(grid, true), "Lou box locked despite open crate");
+            Storage.SaveAccess(grid, new AreaAccess { Insert = true, Remove = true });
+            Check(!Storage.Access(grid).Insert && !Storage.Access(grid).Remove, "Lou box overrides old permissions");
+            crate.modifiedState.dict.Remove("LOU_TOY_BOX_TAG");
+            testStore.modData.Clear();
             var initial = Storage.Access(grid);
             Check(Storage.OpenedSupplyCrate(grid) && initial.Remove && !initial.Insert && testStore.modData.Count == 0, "opened crate remains recognized after native supply type removal and defaults to take-only without writing a choice");
             Check(Storage.RemoveSupported(grid) && Storage.Accessible(grid, false) && Storage.IsContainerBody(crate), "opened crate can supply loot while its own container body stays protected");
