@@ -248,6 +248,7 @@ namespace SmartStash
         private static IEnumerable<Candidate> FindStock(StoreClient client, GameInventory counter, CigaretteLabels labels, int discount, long retail,
             HashSet<string> protectedIds, Rule rule, ISet<string> excluded, bool allowRisk, MarketDownPolicy downPolicy, int downThreshold, int[] skippedByMarket)
         {
+            var previewDiscount = discount > 0 ? ItemFeatureList.BargainDiscount(discount) : null;
             var roots = Storage.Roots();
             foreach (var grid in Storage.Collect())
             {
@@ -296,9 +297,9 @@ namespace SmartStash
                     if (HealthData.HasAnyAddiction()) market -= PlayerStore.Instance.healthData.GetTotalAddictionPenalty();
                     if (StartingPerk.IsAwfulNegotiator()) market -= 5;
 
-                    long value = item.GetCurrentValue(false, true, true, false,
-                        item.FindItemFeatureByID("retailMarkUp") == null ? market + retail : market);
-                    value = PlayerQuote(value, discount, item.FindItemFeatureByID("bargainDiscount") != null);
+                    long extra = item.FindItemFeatureByID("retailMarkUp") == null ? market + retail : market;
+                    long value = PlayerQuote(item, previewDiscount, extra,
+                        (stock, modifier) => stock.GetCurrentValue(false, true, true, false, modifier));
                     if (value <= 0) continue;
                     var route = new RouteItem { Facts = facts, Remaining = units,
                         Native = new NativeSource { Item = item, Grid = grid } };
@@ -310,10 +311,14 @@ namespace SmartStash
         }
 
         // Player bargaining affects affordability only. EventMod always comes from StoreEventManager.
-        internal static long PlayerQuote(long value, int discount, bool alreadyApplied)
+        internal static long PlayerQuote(GameItem item, ItemFeature preview, long extra, Func<GameItem, long, long> quote)
         {
-            return alreadyApplied || discount <= 0 ? value :
-                (long)Math.Round(value * (100 - discount) / 100d);
+            if (preview == null || item.FindItemFeatureByID("bargainDiscount") != null) return quote(item, extra);
+            // Preview the same feature as OfferDiscount before native rounding. Do not
+            // trigger item-added callbacks or leave the preview on unsold stock.
+            item.itemFeatures.Add(preview);
+            try { return quote(item, extra); }
+            finally { item.itemFeatures.Remove(preview); }
         }
 
         internal static bool HasSelection(Rule rule)
